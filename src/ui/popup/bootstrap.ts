@@ -131,15 +131,20 @@ function syncTheme() {
   document.documentElement.dataset.theme =
     themeName === "System" ? (theme.matches ? "dark" : "light") : themeName.toLowerCase();
 }
-function minutes(title: string, initial: number | null, change: (value: number | null) => void) {
+function minutes(
+  title: string,
+  initial: number | null,
+  required: boolean,
+  change: (value: number | null) => void,
+) {
   const field = el("label", title, "field");
   const input = el("input");
   input.type = "number";
-  input.min = initial === null || title.startsWith("Expected") ? "1" : "0";
+  input.min = required ? "0" : "1";
   input.max = "525600";
   input.value = initial === null ? "" : String(initial / 60);
   input.placeholder = "Not set";
-  input.required = !title.startsWith("Expected");
+  input.required = required;
   input.onchange = () => {
     if (!input.reportValidity()) return;
     change(input.value === "" ? null : input.valueAsNumber * 60);
@@ -162,8 +167,11 @@ function settings() {
   section.append(
     el("h2", "Settings"),
     label,
-    minutes("Expected TTL (minutes)", ui.expectedTtl, (value) => {
+    minutes("Expected TTL (minutes)", ui.expectedTtl, false, (value) => {
       ui.expectedTtl = value;
+    }),
+    minutes("Expiry warning (minutes, 0 to disable)", ui.alertLead, true, (value) => {
+      ui.alertLead = value ?? 0;
     }),
     el("p", "Preferences last until this popup closes.", "muted"),
   );

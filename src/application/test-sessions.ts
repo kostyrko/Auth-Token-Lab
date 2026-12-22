@@ -1,3 +1,4 @@
+import { isTime } from "../domain/time";
 import type { TokenFacts } from "../domain/token-summary";
 import {
   type Accepted,
@@ -12,6 +13,35 @@ export class TestSessions {
   #values = new EphemeralValues();
   #sessions = new Map<string, Session>();
   #facts = new Map<string, TokenFacts>();
+
+  seedDemo(now: number) {
+    if (this.#sessions.size) return;
+    const issued = Math.max(0, Math.floor(now) - 696);
+    const add = (raw: string, services: string[], ttl: number) => {
+      const saved = this.create(raw, services, "Demo");
+      if ("id" in saved)
+        this.#facts.set(saved.id, {
+          kind: "Demo",
+          parseStatus: "FIXTURE",
+          dates: { iat: issued, nbf: issued, exp: issued + ttl },
+        });
+    };
+    add("TEST_A", ["web", "management"], 1800);
+    add("TEST_B", ["reports"], 900);
+  }
+
+  updateDemo(id: string, kind?: string, exp?: number) {
+    if (this.#sessions.get(id)?.source !== "Demo") return;
+    if (kind !== undefined && kind !== "Demo" && kind !== "Malformed") return;
+    if (exp !== undefined && !isTime(exp)) return;
+    const facts = this.describe(id);
+    if (kind !== undefined) {
+      facts.kind = kind;
+      facts.parseStatus = kind === "Malformed" ? "BAD_PAYLOAD" : "FIXTURE";
+    }
+    if (exp !== undefined) facts.dates.exp = exp;
+    this.#facts.set(id, facts);
+  }
 
   describe(id: string): TokenFacts {
     const facts = this.#facts.get(id);

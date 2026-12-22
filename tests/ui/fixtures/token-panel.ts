@@ -6,6 +6,9 @@ const tokens = createTokens();
 const root = el("main");
 const notification = el("p");
 const receipt = el("p", "No write");
+const alerts = el("p", "0");
+alerts.id = "alerts";
+let count = 0;
 receipt.id = "receipt";
 let resolveWrite: (() => void) | undefined;
 notification.setAttribute("role", "status");
@@ -33,13 +36,23 @@ const ui: UI = {
     tokens.render(root, ui);
   },
   checkContext: async () => true,
-  audit: () => true,
+  audit: (code) => {
+    if (code === "EXPIRING") alerts.textContent = String(++count);
+    return true;
+  },
   room: () => true,
   copy: async () => {
     throw new Error("Denied");
   },
   go: () => {},
-  simulate: () => {},
+  simulate: (seed) => {
+    const keys = Object.keys(seed).sort().join(",");
+    receipt.textContent =
+      keys === "exp,iat,nbf,targets,tokenId" && seed.targets.join(",") === "1,2"
+        ? "Times only"
+        : "Unexpected";
+    if (seed.exp !== undefined) seed.exp += 3600;
+  },
   applyDemo: () => {},
   meta: () => ({
     epoch: ui.epoch,
@@ -52,6 +65,8 @@ document.body.append(
   root,
   notification,
   receipt,
+  alerts,
+  btn("Tick", () => tokens.tick?.()),
   btn("Accept writes", () => {
     ui.copy = async (text) => {
       receipt.textContent =

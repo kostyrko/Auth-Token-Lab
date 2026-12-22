@@ -215,3 +215,47 @@ test("opaque values, damaged JWTs and unsupported JWE have distinct explanations
   await expect(card(page, "B")).toContainText("Malformed token");
   await expect(card(page, "C")).toContainText("Unsupported JWE");
 });
+
+test("starts with two independent clocks and sends only a copy of the times to simulation", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2030-01-01T10:11:36Z"));
+  await button(page, "Demo").click();
+  await expect(card(page, "A")).toContainText("18m 24s left");
+  await expect(card(page, "B")).toContainText("3m 24s left");
+  await expect(card(page, "A").getByText("Expiring soon")).toBeHidden();
+  await expect(card(page, "B").getByText("Expiring soon")).toBeVisible();
+  await expect(card(page, "A")).toContainText("10:30:00 UTC");
+  await expect(card(page, "B")).toContainText("10:15:00 UTC");
+  await button(page, "Simulate").click();
+  await expect(page.locator("#receipt")).toHaveText("Times only");
+  await button(page, "Tick").click();
+  await expect(card(page, "A")).toContainText("18m 24s left");
+  await page.clock.setFixedTime(new Date("2030-01-01T10:24:59Z"));
+  await button(page, "Tick").click();
+  await expect(card(page, "B")).toContainText("EXPIRED");
+  await expect(card(page, "A")).toContainText("5m 1s left");
+  await expect(page.locator("#alerts")).toHaveText("0");
+  await page.clock.setFixedTime(new Date("2030-01-01T10:25:00Z"));
+  await button(page, "Tick").click();
+  await button(page, "Tick").click();
+  await expect(card(page, "A").getByText("Expiring soon")).toBeVisible();
+  await expect(page.locator("#alerts")).toHaveText("1");
+  await page.clock.setFixedTime(new Date("2030-01-01T11:00:00Z"));
+  await button(page, "Tick").click();
+  await expect(card(page, "A")).toContainText("EXPIRED");
+  await expect(card(page, "A").getByText("Expiring soon")).toBeHidden();
+  await expect(page.locator("#alerts")).toHaveText("1");
+});
+
+test("unknown expiry stays unknown and a future start still shows NOT_YET", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(1500000));
+  await assign(page, "Web API", jwt({ nbf: 1600 }));
+  await expect(card(page, "A")).toContainText("NOT_YET");
+  await expect(card(page, "A")).toContainText("Expiry unknown");
+  await expect(card(page, "A").getByText("Expiring soon")).toBeHidden();
+  await page.clock.setFixedTime(new Date(1600000));
+  await button(page, "Tick").click();
+  await expect(card(page, "A")).toContainText("UNKNOWN");
+  await expect(card(page, "A").getByText("Expiring soon")).toBeHidden();
+});

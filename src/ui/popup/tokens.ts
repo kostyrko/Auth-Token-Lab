@@ -1,10 +1,12 @@
 import { TestSessions } from "../../application/test-sessions";
+import { TokenAlerts } from "../../domain/token-alerts";
 import { inspectTime } from "../../domain/token-summary";
 import { tokenActions } from "./token-actions";
 import { appendClaims, description } from "./token-claims";
+import { tokenClock } from "./token-clock";
 import "./tokens.css";
 import { tokenEditor } from "./token-editor";
-import { btn, type DemoChange, el, type Panel, type Summary } from "./ui";
+import { btn, type DemoChange, el, type Panel, type Summary, type UI } from "./ui";
 
 export type TokenPanel = Panel & {
   summaries: () => Summary[];
@@ -19,25 +21,46 @@ export function createTokens(): TokenPanel {
   let closeEditor: (() => void) | undefined;
   let closeActions: (() => void) | undefined;
   let selectedToken: string | null = null;
+  const clocks = new Map<string, ReturnType<typeof tokenClock>>();
+  const alerts = new TokenAlerts();
+  let context: UI | undefined;
+
+  function tick() {
+    if (!context) return;
+    const now = Date.now() / 1000;
+    const records = sessions.list();
+    alerts.prune(records.map((item) => item.id));
+    for (const record of records) {
+      const result = inspectTime(sessions.describe(record.id), now);
+      const alert = alerts.update(record.id, result.remaining, context.alertLead);
+      clocks.get(record.id)?.(result, alert.warning);
+      if (alert.crossed && context.room(1)) {
+        context.audit("EXPIRING", record.source);
+        context.notify(`Session ${record.id} is expiring soon`);
+      }
+    }
+  }
 
   function leave() {
     closeEditor?.();
     closeEditor = undefined;
     closeActions?.();
     closeActions = undefined;
+    clocks.clear();
   }
 
   function prepareDemo() {
     if (seeded) return;
     seeded = true;
-    sessions.create("TEST_A", ["web", "management"], "Demo");
-    sessions.create("TEST_B", ["reports"], "Demo");
+    sessions.seedDemo(Date.now() / 1000);
   }
 
   return {
     prepareDemo,
+    tick,
     render(root, ui) {
       leave();
+      context = ui;
       if (ui.demo) prepareDemo();
       const selected = ui.selected;
       ui.selected = null;
@@ -84,10 +107,23 @@ export function createTokens(): TokenPanel {
           el("p", services.map((service) => service.name).join(" + "), "token-services"),
           description(facts),
         );
+        clocks.set(session.id, tokenClock(card, session.id, facts));
         root.append(card);
         if (!expanded) continue;
         closeActions = tokenActions(card, session, sessions, ui);
         appendClaims(card, facts, ui.expectedTtl);
+        card.append(
+          btn("Simulate", () => {
+            if (!card.isConnected) return;
+            if (session.services.length > 20) {
+              ui.notify("Select up to 20 services for simulation");
+              return;
+            }
+            const targets = session.services.map((_, i) => i + 1);
+            const dates = facts.kind === "Malformed" ? {} : facts.dates;
+            ui.simulate({ tokenId: session.id, targets, ...dates });
+          }),
+        );
         const links = el("details");
         links.append(
           el("summary", session.services.length > 1 ? `Used by · Shared ${session.id}` : "Used by"),
@@ -107,6 +143,7 @@ export function createTokens(): TokenPanel {
         }
         card.append(links);
       }
+      tick();
       if (selected && ui.services.some((s) => s.id === selected)) edit(selected);
     },
     leave,
@@ -122,6 +159,8 @@ export function createTokens(): TokenPanel {
       leave();
       sessions.clear();
       sessions = new TestSessions();
+      context = undefined;
+      alerts.clear();
       selectedToken = null;
       seeded = false;
     },
@@ -129,6 +168,8 @@ export function createTokens(): TokenPanel {
       leave();
       sessions.prune(ids);
     },
-    applyDemo() {},
+    applyDemo(change) {
+      if (seeded && change.tokenId) sessions.updateDemo(change.tokenId, change.kind, change.exp);
+    },
   };
 }
