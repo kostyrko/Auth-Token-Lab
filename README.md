@@ -129,6 +129,10 @@ are identical. Do not mix the two directories.
 
 Run `npm run test:labs` to build and check the experimental package in Chromium and audit its output.
 
+Run `npm run test:project-fit` to check [two disposable Playwright
+projects](docs/qa/ATL-032.md) offline. One already covers the boundary.
+The other consumes the exported case through its existing Page Object.
+
 ## Icons
 
 The four PNGs in `public/icons/` are included in the repository. To regenerate

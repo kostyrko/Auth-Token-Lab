@@ -16,6 +16,7 @@
     "test:unit": "vitest run tests/unit",
     "test:ui": "playwright test --project=ui",
     "test:extension": "playwright test --project=extension",
+    "test:project-fit": "node tests/labs/project-fit.ts",
     "test:labs": "npm run build:labs && ATL_LAB_DIST=dist-labs playwright test -c tests/labs/playwright.config.ts && node scripts/check-privacy.ts --labs",
     "test:privacy": "node scripts/check-privacy.ts",
     "test": "npm run check && npm run build && npm run test:unit && npm run test:ui && npm run test:fixtures && npm run test:extension && npm run test:privacy"
