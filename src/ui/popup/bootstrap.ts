@@ -2,6 +2,7 @@ import { version } from "../../../package.json";
 import { createCompare } from "./compare";
 import { createExport } from "./export";
 import { createHistory } from "./history";
+import { createInject } from "./inject";
 import { createServices } from "./services";
 import { createSimulator } from "./simulator";
 import { createStorage } from "./storage";
@@ -36,6 +37,7 @@ const panels: Partial<Record<View, Panel>> = {
 };
 let writes = 0;
 let view: View = "Tokens";
+let cookiePresent = false;
 let cookieExpiry: number | undefined;
 let serial = 1;
 let confirmAction: (() => void) | undefined;
@@ -95,7 +97,7 @@ const ui: UI = {
     services: ui.services,
     epoch: ui.epoch,
     summaries: tokens.summaries(),
-    cookiePresent: ui.demo,
+    cookiePresent,
     ...(cookieExpiry === undefined ? {} : { cookieExpiry }),
   }),
   applyDemo: () => {},
@@ -127,6 +129,7 @@ function endSession() {
   notify("");
   ui.services = [];
   ui.selected = null;
+  cookiePresent = false;
   cookieExpiry = undefined;
   ui.demo = false;
   ui.epoch = crypto.randomUUID();
@@ -145,6 +148,7 @@ function reset(demo: boolean) {
       source: "Demo",
     }));
   if (demo) {
+    cookiePresent = true;
     tokens.prepareDemo();
     const expiry = tokens.summaries().find((token) => token.id === "A")?.exp;
     if (expiry !== undefined) cookieExpiry = expiry - 600;
@@ -258,6 +262,12 @@ find("#version").textContent = `v${version}`;
 if (import.meta.env.MODE === "labs") {
   const compare = createCompare();
   panels.Compare = compare;
+  panels.Inject = createInject(compare);
+  ui.applyDemo = (change) => {
+    if (!ui.demo) return;
+    if (change.cookiePresent !== undefined) cookiePresent = change.cookiePresent;
+    else tokens.applyDemo(change);
+  };
   find("#version").append(" · Experimental");
 }
 theme.addEventListener("change", syncTheme);

@@ -1,9 +1,22 @@
 // Isolate panel tests from extension permissions, page data and the OS clipboard.
 import { createCompare } from "../../src/ui/popup/compare";
+import { createInject } from "../../src/ui/popup/inject";
 import { btn, el, type Panel, type UI, type View } from "../../src/ui/popup/ui";
 
 const compare = createCompare();
-const panels: Partial<Record<View, Panel>> = { Compare: compare };
+const panels: Partial<Record<View, Panel>> = { Compare: compare, Inject: createInject(compare) };
+let cookiePresent = true;
+const sample = {
+  id: "A",
+  kind: "Demo",
+  services: ["web", "management"],
+  status: "IN_WINDOW",
+  iat: 0,
+  nbf: 0,
+  exp: Math.floor(Date.now() / 1000) + 1800,
+  ttl: 1800,
+};
+const revision = el("p", "Revision 0");
 const output = el("main");
 const message = el("p");
 let active: Panel | undefined;
@@ -21,21 +34,19 @@ const ui: UI = {
   meta: () => ({
     services: ui.services,
     epoch: ui.epoch,
-    summaries: [
-      {
-        id: "A",
-        kind: "Demo",
-        services: ["web", "management"],
-        status: "IN_WINDOW",
-        exp: 1800,
-        ttl: 1800,
-      },
-    ],
-    cookiePresent: true,
+    summaries: [sample],
+    cookiePresent,
   }),
-  applyDemo: () => {},
+  applyDemo: (change) => {
+    if (change.cookiePresent !== undefined) cookiePresent = change.cookiePresent;
+    if (change.tokenId === sample.id) {
+      sample.kind = change.kind ?? sample.kind;
+      sample.exp = change.exp ?? sample.exp;
+    }
+  },
   changed: () => {
     ui.revision++;
+    revision.textContent = `Revision ${ui.revision}`;
   },
   checkContext: async () => true,
   audit: () => true,
@@ -60,6 +71,11 @@ for (const name of Object.keys(panels) as View[]) {
   controls.append(btn(name, () => ui.go(name)));
 }
 controls.append(
+  btn("External edit", () => ui.changed()),
+  btn("Switch to manual", () => {
+    ui.demo = false;
+    ui.refresh();
+  }),
   btn("Clear panels", () => {
     for (const panel of Object.values(panels)) panel.clear();
     ui.refresh();
@@ -69,5 +85,5 @@ controls.append(
     ui.refresh();
   }),
 );
-document.body.append(controls, output, message);
+document.body.append(controls, output, message, revision);
 ui.go("Compare");

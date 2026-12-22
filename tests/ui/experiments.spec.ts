@@ -50,3 +50,45 @@ test("refresh exercise separates observed assignments from TTL and HTTP", async 
   await expect(output).toContainText("Management · PASS · TTL MATCH");
   await expect(output).toContainText("HTTP · Not observed");
 });
+
+test("Demo preview lists both APIs, cancels cleanly and consumes Confirm once", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Inject" }).click();
+  const preview = page.getByRole("button", { name: "Preview" });
+  await preview.click();
+  await expect(page.getByText("Affected APIs · Web API, Management API")).toBeVisible();
+  await expect(page.getByText("After · Missing")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByText("Revision 0")).toBeVisible();
+  await preview.click();
+  await page.getByRole("button", { name: "Confirm" }).evaluate((element) => {
+    const button = element as HTMLButtonElement;
+    button.click();
+    button.click();
+  });
+  await expect(page.getByText("Revision 1")).toBeVisible();
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(page.getByText(/qa_session.*Present.*→ Missing/)).toBeVisible();
+});
+
+test("revision change, target change and leaving Demo revoke the action", async ({ page }) => {
+  await page.getByRole("button", { name: "Inject" }).click();
+  const preview = page.getByRole("button", { name: "Preview" });
+  const confirm = page.getByRole("button", { name: "Confirm" });
+  await preview.click();
+  await page.getByRole("button", { name: "External edit" }).click();
+  await confirm.click();
+  await expect(page.getByText(/Preview expired/)).toBeVisible();
+  await expect(page.getByText("Revision 1")).toBeVisible();
+  await preview.click();
+  await page.getByLabel("Demo target").selectOption({ label: "Session A" });
+  await expect(confirm).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Change" }).selectOption({ label: "Malformed" });
+  await preview.click();
+  await expect(page.getByText(/After · Malformed/)).toBeVisible();
+  await page.getByRole("button", { name: "Switch to manual" }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(preview).toHaveCount(0);
+  await expect(page.getByText("Revision 1")).toBeVisible();
+});

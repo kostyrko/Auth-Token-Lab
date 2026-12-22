@@ -114,6 +114,11 @@ are identical. Do not mix the two directories.
   A Demo exercise compares independent and shared refresh policies.
   See [ATL-026](docs/qa/ATL-026.md).
 
+- **Inject** changes only a synthetic fixture after preview and confirmation.
+  It can simulate a missing Demo cookie, a different expiry or a malformed
+  sample. It cannot change any page or browser credentials.
+  See [ATL-027](docs/qa/ATL-027.md).
+
 ## Icons
 
 The four PNGs in `public/icons/` are included in the repository. To regenerate
