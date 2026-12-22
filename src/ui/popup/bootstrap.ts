@@ -131,6 +131,23 @@ function syncTheme() {
   document.documentElement.dataset.theme =
     themeName === "System" ? (theme.matches ? "dark" : "light") : themeName.toLowerCase();
 }
+function minutes(title: string, initial: number | null, change: (value: number | null) => void) {
+  const field = el("label", title, "field");
+  const input = el("input");
+  input.type = "number";
+  input.min = initial === null || title.startsWith("Expected") ? "1" : "0";
+  input.max = "525600";
+  input.value = initial === null ? "" : String(initial / 60);
+  input.placeholder = "Not set";
+  input.required = !title.startsWith("Expected");
+  input.onchange = () => {
+    if (!input.reportValidity()) return;
+    change(input.value === "" ? null : input.valueAsNumber * 60);
+    ui.changed();
+  };
+  field.append(input);
+  return field;
+}
 function settings() {
   const section = el("section", "", "card stack");
   const label = el("label", "Theme", "field");
@@ -145,6 +162,9 @@ function settings() {
   section.append(
     el("h2", "Settings"),
     label,
+    minutes("Expected TTL (minutes)", ui.expectedTtl, (value) => {
+      ui.expectedTtl = value;
+    }),
     el("p", "Preferences last until this popup closes.", "muted"),
   );
   main.append(section);

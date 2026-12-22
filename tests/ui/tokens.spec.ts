@@ -176,3 +176,42 @@ test("reveal hides on timeout, focus loss, card change and clear", async ({ page
   expect(await visible()).toBe(false);
   await expect(reveal).toHaveCount(0);
 });
+
+function jwt(payload: unknown) {
+  return `e30.${Buffer.from(JSON.stringify(payload)).toString("base64url")}.test`;
+}
+
+test("time claims display only the allowlisted dates and an independent TTL comparison", async ({
+  page,
+}) => {
+  await assign(
+    page,
+    "Web API",
+    jwt({ iat: 0, exp: 2700, aud: "SYNTHETIC_AUD", sub: "<img src=x>" }),
+  );
+  await expect(card(page, "A")).toContainText("JWT · Unverified");
+  await card(page, "A").getByText("Time claims").click();
+  await expect(card(page, "A")).toContainText("45 min (2700 s)");
+  await expect(card(page, "A")).toContainText("30 min (1800 s)");
+  await expect(card(page, "A")).toContainText("+900 s · MISMATCH");
+  await expect(card(page, "A")).toContainText("Not declared");
+  await expect(card(page, "A").locator("img")).toHaveCount(0);
+  expect(
+    await page.evaluate(() => document.querySelector("main")?.outerHTML.includes("SYNTHETIC_AUD")),
+  ).toBe(false);
+  await assign(page, "Reports API", jwt({ iat: 900, exp: 2700, aud: "SYNTHETIC_AUD" }));
+  await card(page, "B").getByText("Time claims").click();
+  await expect(card(page, "B")).toContainText("0 s · MATCH");
+  await expect(page.getByRole("region")).toHaveCount(2);
+});
+
+test("opaque values, damaged JWTs and unsupported JWE have distinct explanations", async ({
+  page,
+}) => {
+  await assign(page, "Web API", "TEST_A");
+  await assign(page, "Management API", "a.!.c");
+  await assign(page, "Reports API", "a.b.c.d.e");
+  await expect(card(page, "A")).toContainText("Opaque · Expiry unknown");
+  await expect(card(page, "B")).toContainText("Malformed token");
+  await expect(card(page, "C")).toContainText("Unsupported JWE");
+});

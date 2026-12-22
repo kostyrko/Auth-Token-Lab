@@ -1,3 +1,4 @@
+import type { TokenFacts } from "../domain/token-summary";
 import {
   type Accepted,
   type CopyFormat,
@@ -10,6 +11,13 @@ export type Assignment = Accepted | { error: "SELECT_SERVICE" | "UNKNOWN_SESSION
 export class TestSessions {
   #values = new EphemeralValues();
   #sessions = new Map<string, Session>();
+  #facts = new Map<string, TokenFacts>();
+
+  describe(id: string): TokenFacts {
+    const facts = this.#facts.get(id);
+    if (!facts) throw new Error("Missing session");
+    return { ...facts, dates: { ...facts.dates } };
+  }
 
   revealForView(id: string) {
     if (this.#sessions.get(id)?.source !== "Manual") return;
@@ -31,6 +39,7 @@ export class TestSessions {
     if (!services.length) return { error: "SELECT_SERVICE" };
     const result = this.#values.put(raw);
     if ("error" in result) return result;
+    this.#facts.set(result.id, this.#values.describe(result.id));
     this.#sessions.set(result.id, { id: result.id, services: [], source });
     return this.assign(result.id, services);
   }
@@ -53,6 +62,7 @@ export class TestSessions {
     session.services = session.services.filter((service) => !services.includes(service));
     if (!session.services.length) {
       this.#values.drop(id);
+      this.#facts.delete(id);
       this.#sessions.delete(id);
     }
   }
@@ -68,6 +78,7 @@ export class TestSessions {
 
   clear() {
     this.#sessions.clear();
+    this.#facts.clear();
     this.#values.clear();
   }
 }

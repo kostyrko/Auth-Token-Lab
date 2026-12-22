@@ -1,5 +1,7 @@
 import { TestSessions } from "../../application/test-sessions";
+import { inspectTime } from "../../domain/token-summary";
 import { tokenActions } from "./token-actions";
+import { appendClaims, description } from "./token-claims";
 import "./tokens.css";
 import { tokenEditor } from "./token-editor";
 import { btn, type DemoChange, el, type Panel, type Summary } from "./ui";
@@ -62,6 +64,7 @@ export function createTokens(): TokenPanel {
         const title = `Session ${session.id}`;
         card.setAttribute("aria-label", title);
         const expanded = selectedToken === session.id;
+        const facts = sessions.describe(session.id);
         const header = el("div", "", "row");
         const select = btn(
           title,
@@ -79,10 +82,12 @@ export function createTokens(): TokenPanel {
         card.append(
           header,
           el("p", services.map((service) => service.name).join(" + "), "token-services"),
+          description(facts),
         );
         root.append(card);
         if (!expanded) continue;
         closeActions = tokenActions(card, session, sessions, ui);
+        appendClaims(card, facts, ui.expectedTtl);
         const links = el("details");
         links.append(
           el("summary", session.services.length > 1 ? `Used by · Shared ${session.id}` : "Used by"),
@@ -106,9 +111,13 @@ export function createTokens(): TokenPanel {
     },
     leave,
     summaries: () =>
-      sessions
-        .list()
-        .map(({ id, services }) => ({ id, services, kind: "Test token", status: "UNKNOWN" })),
+      sessions.list().map(({ id, services }) => {
+        const facts = sessions.describe(id);
+        const { status, declaredTtl } = inspectTime(facts, Date.now() / 1000);
+        const result: Summary = { id, services, kind: facts.kind, status, ...facts.dates };
+        if (declaredTtl !== null) result.ttl = declaredTtl;
+        return result;
+      }),
     clear() {
       leave();
       sessions.clear();

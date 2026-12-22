@@ -1,4 +1,4 @@
-export const tokenLimit = 16 * 1024;
+import { describeToken, tokenLimit } from "../../domain/token-summary";
 export type InputError =
   "EMPTY_TOKEN" | "TOKEN_TOO_LONG" | "INVALID_CHARACTERS" | "MULTIPLE_PREFIXES";
 export type Accepted = { id: string } | { error: InputError };
@@ -33,6 +33,12 @@ export class EphemeralValues {
 
   revealForView(id: string) {
     return this.#values.get(id);
+  }
+
+  describe(id: string) {
+    const raw = this.#values.get(id);
+    if (raw === undefined) throw new Error("Missing session");
+    return describeToken(raw);
   }
 
   async copyAs(
