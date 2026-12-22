@@ -29,6 +29,7 @@ export type Meta = {
   services: Service[];
   summaries: Summary[];
   cookiePresent: boolean;
+  cookieExpiry?: number;
 };
 export type DemoChange = { tokenId?: string; exp?: number; kind?: string; cookiePresent?: boolean };
 export interface UI {

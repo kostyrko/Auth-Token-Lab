@@ -2,6 +2,7 @@ import { version } from "../../../package.json";
 import { createHistory } from "./history";
 import { createServices } from "./services";
 import { createSimulator } from "./simulator";
+import { createStorage } from "./storage";
 import { createTokens } from "./tokens";
 import { btn, el, type Panel, type UI, type View } from "./ui";
 
@@ -25,9 +26,14 @@ const historyPanel = createHistory(() => {
   panels.Inject?.clear();
   panels["Generate tests"]?.clear();
 });
-const panels: Partial<Record<View, Panel>> = { Simulator: simulator, History: historyPanel };
+const panels: Partial<Record<View, Panel>> = {
+  Storage: createStorage(),
+  Simulator: simulator,
+  History: historyPanel,
+};
 let writes = 0;
 let view: View = "Tokens";
+let cookieExpiry: number | undefined;
 let serial = 1;
 let confirmAction: (() => void) | undefined;
 let themeName = "System";
@@ -87,6 +93,7 @@ const ui: UI = {
     epoch: ui.epoch,
     summaries: tokens.summaries(),
     cookiePresent: ui.demo,
+    ...(cookieExpiry === undefined ? {} : { cookieExpiry }),
   }),
   applyDemo: () => {},
   audit: historyPanel.audit,
@@ -117,6 +124,7 @@ function endSession() {
   notify("");
   ui.services = [];
   ui.selected = null;
+  cookieExpiry = undefined;
   ui.demo = false;
   ui.epoch = crypto.randomUUID();
   ui.changed();
@@ -133,6 +141,11 @@ function reset(demo: boolean) {
       count: [2, 1, 1][i] ?? 1,
       source: "Demo",
     }));
+  if (demo) {
+    tokens.prepareDemo();
+    const expiry = tokens.summaries().find((token) => token.id === "A")?.exp;
+    if (expiry !== undefined) cookieExpiry = expiry - 600;
+  }
   go("Tokens");
   services.start();
 }
