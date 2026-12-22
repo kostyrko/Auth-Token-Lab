@@ -1,4 +1,4 @@
-import { readResources } from "./read.ts";
+import { isReading, readResources } from "../../src/platform/chrome/read.ts";
 
 const session = crypto.randomUUID();
 const opened = performance.timeOrigin;
@@ -34,7 +34,7 @@ async function probe() {
       JSON.stringify(before) !== JSON.stringify(after) ||
       frame?.frameId !== 0 ||
       frame.documentId !== before.documentId ||
-      !frame.result
+      !isReading(frame.result)
     )
       throw new Error();
     const snapshot = JSON.stringify(frame.result);

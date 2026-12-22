@@ -13,7 +13,7 @@ delete manifest.action.default_icon;
 manifest.permissions = ["activeTab", "scripting"];
 manifest.name = "ATL Probe";
 writeFileSync(join(directory, "manifest.json"), JSON.stringify(manifest));
-const bundle = `${source("./read.ts")}\n${source("./probe.ts").replace(/^import .*$/m, "")}`;
+const bundle = `${source("../../src/platform/chrome/read.ts")}\n${source("./probe.ts").replace(/^import .*$/m, "")}`;
 writeFileSync(join(directory, "probe.js"), (await transformWithOxc(bundle, "probe.ts")).code);
 writeFileSync(
   join(directory, "probe.css"),
