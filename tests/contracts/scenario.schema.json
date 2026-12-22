@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://auth-token-lab.example.test/contracts/v1/scenario.schema.json",
+  "title": "Auth Token Lab scenario v1",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "minItems": 1,
+          "maxItems": 20,
+          "uniqueItems": true
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "NOT_YET",
+                "IN_WINDOW",
+                "EXPIRED",
+                "UNKNOWN",
+                "UNAUTHORIZED",
+                "FORBIDDEN_UNKNOWN",
+                "INSUFFICIENT_SCOPE",
+                "REFRESHED",
+                "SIGN_IN_REQUIRED",
+                "TIMEOUT"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expectedSource": {
+          "type": "string",
+          "enum": ["FIXTURE", "USER", "NONE"]
+        },
+        "kind": {
+          "const": "TIME"
+        },
+        "input": {
+          "type": "object",
+          "properties": {
+            "nbfSec": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 604800,
+                  "multipleOf": 0.001
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "expSec": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 604800,
+                  "multipleOf": 0.001
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "atSec": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 604800,
+              "multipleOf": 0.001
+            }
+          },
+          "required": ["nbfSec", "expSec", "atSec"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["version", "targets", "expected", "expectedSource", "kind", "input"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "minItems": 1,
+          "maxItems": 20,
+          "uniqueItems": true
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "NOT_YET",
+                "IN_WINDOW",
+                "EXPIRED",
+                "UNKNOWN",
+                "UNAUTHORIZED",
+                "FORBIDDEN_UNKNOWN",
+                "INSUFFICIENT_SCOPE",
+                "REFRESHED",
+                "SIGN_IN_REQUIRED",
+                "TIMEOUT"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expectedSource": {
+          "type": "string",
+          "enum": ["FIXTURE", "USER", "NONE"]
+        },
+        "kind": {
+          "const": "HTTP"
+        },
+        "input": {
+          "type": "object",
+          "properties": {
+            "preset": {
+              "type": "string",
+              "enum": [
+                "DENIED_401",
+                "DENIED_403",
+                "DENIED_SCOPE",
+                "REFRESH_OK",
+                "REFRESH_DENIED",
+                "REFRESH_TIMEOUT"
+              ]
+            }
+          },
+          "required": ["preset"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["version", "targets", "expected", "expectedSource", "kind", "input"],
+      "additionalProperties": false
+    }
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "expected": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "expectedSource": {
+            "const": "NONE"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "expectedSource": {
+            "type": "string",
+            "enum": ["FIXTURE", "USER"]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "TIME"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "expected": {
+            "enum": [null, "NOT_YET", "IN_WINDOW", "EXPIRED", "UNKNOWN"]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "expected": {
+            "enum": [
+              null,
+              "UNAUTHORIZED",
+              "FORBIDDEN_UNKNOWN",
+              "INSUFFICIENT_SCOPE",
+              "REFRESHED",
+              "SIGN_IN_REQUIRED",
+              "TIMEOUT"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

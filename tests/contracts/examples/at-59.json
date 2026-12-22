@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "attempt": 1,
+  "mode": "SIMULATION",
+  "serverEvidence": "NOT_OBSERVED",
+  "scenario": {
+    "version": 1,
+    "kind": "TIME",
+    "targets": [1, 2],
+    "input": {
+      "nbfSec": 5,
+      "expSec": 60,
+      "atSec": 59
+    },
+    "expected": "IN_WINDOW",
+    "expectedSource": "FIXTURE"
+  },
+  "outcome": "IN_WINDOW",
+  "events": ["TIME_EVALUATED"],
+  "verdict": "PASS"
+}

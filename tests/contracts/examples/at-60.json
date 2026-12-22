@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "attempt": 2,
+  "mode": "SIMULATION",
+  "serverEvidence": "NOT_OBSERVED",
+  "scenario": {
+    "version": 1,
+    "kind": "TIME",
+    "targets": [1, 2],
+    "input": {
+      "nbfSec": 5,
+      "expSec": 60,
+      "atSec": 60
+    },
+    "expected": "EXPIRED",
+    "expectedSource": "FIXTURE"
+  },
+  "outcome": "EXPIRED",
+  "events": ["TIME_EVALUATED"],
+  "verdict": "PASS"
+}

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "attempt": 3,
+  "mode": "SIMULATION",
+  "serverEvidence": "NOT_OBSERVED",
+  "scenario": {
+    "version": 1,
+    "kind": "TIME",
+    "targets": [1, 2],
+    "input": {
+      "nbfSec": 5,
+      "expSec": null,
+      "atSec": 59
+    },
+    "expected": null,
+    "expectedSource": "NONE"
+  },
+  "outcome": "UNKNOWN",
+  "events": ["TIME_EVALUATED"],
+  "verdict": "UNASSESSED"
+}

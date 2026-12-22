@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://auth-token-lab.example.test/contracts/v1/report.schema.json",
+  "title": "Auth Token Lab report v1",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "mode": {
+      "const": "SIMULATION"
+    },
+    "serverEvidence": {
+      "const": "NOT_OBSERVED"
+    },
+    "scenario": {
+      "$ref": "https://auth-token-lab.example.test/contracts/v1/scenario.schema.json"
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "NOT_YET",
+        "IN_WINDOW",
+        "EXPIRED",
+        "UNKNOWN",
+        "UNAUTHORIZED",
+        "FORBIDDEN_UNKNOWN",
+        "INSUFFICIENT_SCOPE",
+        "REFRESHED",
+        "SIGN_IN_REQUIRED",
+        "TIMEOUT"
+      ]
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "TIME_EVALUATED",
+          "HTTP_401",
+          "HTTP_403",
+          "INSUFFICIENT_SCOPE",
+          "REFRESH_200",
+          "REFRESH_401",
+          "REFRESH_TIMEOUT",
+          "RETRY_200"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 3
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["PASS", "FAIL", "UNASSESSED"]
+    }
+  },
+  "required": [
+    "version",
+    "attempt",
+    "mode",
+    "serverEvidence",
+    "scenario",
+    "outcome",
+    "events",
+    "verdict"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "scenario": {
+            "properties": {
+              "expected": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "verdict": {
+            "const": "UNASSESSED"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": ["PASS", "FAIL"]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "scenario": {
+            "properties": {
+              "kind": {
+                "const": "TIME"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "events": {
+            "const": ["TIME_EVALUATED"]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": ["NOT_YET", "IN_WINDOW", "EXPIRED", "UNKNOWN"]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "events": {
+            "items": {
+              "not": {
+                "const": "TIME_EVALUATED"
+              }
+            }
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "UNAUTHORIZED",
+              "FORBIDDEN_UNKNOWN",
+              "INSUFFICIENT_SCOPE",
+              "REFRESHED",
+              "SIGN_IN_REQUIRED",
+              "TIMEOUT"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

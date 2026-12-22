@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "attempt": 5,
+  "mode": "SIMULATION",
+  "serverEvidence": "NOT_OBSERVED",
+  "scenario": {
+    "version": 1,
+    "kind": "HTTP",
+    "targets": [1],
+    "input": {
+      "preset": "REFRESH_OK"
+    },
+    "expected": "REFRESHED",
+    "expectedSource": "FIXTURE"
+  },
+  "outcome": "REFRESHED",
+  "events": ["HTTP_401", "REFRESH_200", "RETRY_200"],
+  "verdict": "PASS"
+}
