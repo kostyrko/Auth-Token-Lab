@@ -143,3 +143,35 @@ test("a second change replaces the first undo and leaves the first change in pla
   await expect(page.getByText(/qa_session.*Missing → Missing/)).toBeVisible();
   await expect(page.getByText(/expiry.*→/)).toHaveCount(2);
 });
+
+test("select three cases on different pages, preserve order and review a new criterion", async ({
+  page,
+}) => {
+  const action = (name: string) => page.getByRole("button", { name, exact: true });
+  await action("Generate tests").click();
+  await expect(action("Review selection")).toBeDisabled();
+  await action("Next").click();
+  await page.getByLabel("Concurrent requests").check();
+  await action("Previous").click();
+  await page.getByLabel("At expiration").check();
+  await action("Next").click();
+  await expect(page.getByLabel("Concurrent requests")).toBeChecked();
+  await action("Next").click();
+  await action("Next").click();
+  await page.getByLabel("Shared token").check();
+  await expect(page.getByText("3 of 16")).toBeVisible();
+  await action("Review selection").click();
+  const names = ["1. Concurrent requests", "2. At expiration", "3. Shared token"];
+  await expect(page.getByRole("heading", { level: 3 })).toHaveText(names);
+  const item = page.locator("section").filter({ hasText: "2. At expiration" });
+  await item.getByRole("button", { name: "Confirm expectation" }).click();
+  await expect(item.getByText("EXPIRED · FIXTURE · Confirmed")).toBeVisible();
+  await item.getByLabel("Expected").selectOption({ label: "IN_WINDOW · USER" });
+  await item.getByLabel("Evidence layer").selectOption({ label: "API" });
+  await expect(item.getByText(/independent test server/)).toBeVisible();
+  await expect(item.getByText("IN_WINDOW · USER · Draft")).toBeVisible();
+  await action("Edit selection").click();
+  await action("Review selection").click();
+  await expect(page.getByRole("heading", { level: 3 })).toHaveText(names);
+  await expect(item.getByText("IN_WINDOW · USER · Draft")).toBeVisible();
+});

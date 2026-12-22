@@ -1,10 +1,15 @@
 // Isolate panel tests from extension permissions, page data and the OS clipboard.
 import { createCompare } from "../../src/ui/popup/compare";
+import { createGenerate } from "../../src/ui/popup/generate";
 import { createInject } from "../../src/ui/popup/inject";
 import { btn, el, type Panel, type UI, type View } from "../../src/ui/popup/ui";
 
 const compare = createCompare();
-const panels: Partial<Record<View, Panel>> = { Compare: compare, Inject: createInject(compare) };
+const panels: Partial<Record<View, Panel>> = {
+  Compare: compare,
+  Inject: createInject(compare),
+  "Generate tests": createGenerate(),
+};
 let cookiePresent = true;
 const sample = {
   id: "A",

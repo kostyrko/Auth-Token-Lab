@@ -1,6 +1,7 @@
 import { version } from "../../../package.json";
 import { createCompare } from "./compare";
 import { createExport } from "./export";
+import { createGenerate } from "./generate";
 import { createHistory } from "./history";
 import { createInject } from "./inject";
 import { createServices } from "./services";
@@ -263,6 +264,7 @@ if (import.meta.env.MODE === "labs") {
   const compare = createCompare();
   panels.Compare = compare;
   panels.Inject = createInject(compare);
+  panels["Generate tests"] = createGenerate();
   ui.applyDemo = (change) => {
     if (!ui.demo) return;
     if (change.cookiePresent !== undefined) cookiePresent = change.cookiePresent;

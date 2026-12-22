@@ -120,6 +120,10 @@ are identical. Do not mix the two directories.
   **Restore** undoes the last confirmed change if the session still matches.
   See [ATL-027](docs/qa/ATL-027.md) and [ATL-028](docs/qa/ATL-028.md).
 
+- **Generate tests** lets you select cases in order, choose the evidence layer
+  and review each proposed expectation. Changing it resets confirmation.
+  See [ATL-030](docs/qa/ATL-030.md).
+
 Run `npm run test:labs` to build and check the experimental package in Chromium and audit its output.
 
 ## Icons
