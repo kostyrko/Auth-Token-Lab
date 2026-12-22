@@ -1,4 +1,5 @@
 import { version } from "../../../package.json";
+import { createExport } from "./export";
 import { createHistory } from "./history";
 import { createServices } from "./services";
 import { createSimulator } from "./simulator";
@@ -30,6 +31,7 @@ const panels: Partial<Record<View, Panel>> = {
   Storage: createStorage(),
   Simulator: simulator,
   History: historyPanel,
+  Export: createExport(simulator),
 };
 let writes = 0;
 let view: View = "Tokens";
