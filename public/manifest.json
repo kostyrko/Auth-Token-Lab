@@ -17,7 +17,7 @@
     "48": "icons/lab-48.png",
     "128": "icons/lab-128.png"
   },
-  "permissions": [],
+  "permissions": ["activeTab", "scripting"],
   "content_security_policy": {
     "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'"
   }

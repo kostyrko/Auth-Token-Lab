@@ -4,7 +4,7 @@ import manifest from "../../public/manifest.json";
 import { validatePackage } from "../../scripts/validate-package";
 
 describe("extension package", () => {
-  it("declares only the permissionless MV3 popup", () => {
+  it("declares only activeTab and scripting for the MV3 popup", () => {
     expect(manifest).toEqual({
       manifest_version: 3,
       name: "Auth Token Lab",
@@ -21,7 +21,7 @@ describe("extension package", () => {
         "48": "icons/lab-48.png",
         "128": "icons/lab-128.png",
       },
-      permissions: [],
+      permissions: ["activeTab", "scripting"],
       content_security_policy: { extension_pages: expect.any(String) },
     });
   });

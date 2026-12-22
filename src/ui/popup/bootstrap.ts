@@ -1,4 +1,5 @@
 import { version } from "../../../package.json";
+import { createServices } from "./services";
 import { createSimulator } from "./simulator";
 import { btn, el, type Panel, type UI, type View } from "./ui";
 
@@ -60,7 +61,7 @@ const ui: UI = {
     simulator.seed(seed);
     go("Simulator");
   },
-  checkContext: async () => true,
+  checkContext: async () => services.verify(),
   copy: (text) => navigator.clipboard.writeText(text),
   meta: () => ({ services: ui.services, epoch: ui.epoch, summaries: [], cookiePresent: ui.demo }),
   applyDemo: () => {},
@@ -68,7 +69,20 @@ const ui: UI = {
   room: () => true,
 };
 
+const services = createServices(
+  ui,
+  () => {
+    if (view === "Tokens") render();
+  },
+  () => {
+    endSession();
+    go("Tokens");
+  },
+  () => {},
+);
 function endSession() {
+  services.clear();
+  if (dialog.open) dialog.close();
   panels[view]?.leave?.();
   for (const panel of Object.values(panels)) panel.clear();
   notify("");
@@ -91,6 +105,7 @@ function reset(demo: boolean) {
       source: "Demo",
     }));
   go("Tokens");
+  services.start();
 }
 function switchMode() {
   confirmChoice("Switching modes clears this session.", () => reset(!ui.demo));
@@ -125,28 +140,6 @@ function settings() {
   );
   main.append(section);
 }
-function serviceList() {
-  if (!ui.services.length) {
-    const card = el("section", "", "card empty");
-    card.append(
-      el("h2", "No test sessions"),
-      el("p", "Open Demo to explore three sample services.", "muted"),
-    );
-    main.append(card);
-    return;
-  }
-  const list = el("section", "", "card stack");
-  list.append(el("h2", `${ui.services.length} APIs`));
-  for (const service of ui.services) {
-    const row = el("div", "", "row");
-    row.append(
-      el("strong", service.name),
-      el("span", `${service.source} · ${service.count} requests`, "badge"),
-    );
-    list.append(row);
-  }
-  main.append(list);
-}
 function render() {
   mode.textContent = ui.demo ? "Exit Demo" : "Demo";
   find("#context").textContent = ui.demo
@@ -161,7 +154,7 @@ function render() {
   }
   main.replaceChildren();
   if (view === "Settings") settings();
-  else if (view === "Tokens") serviceList();
+  else if (view === "Tokens") services.render(main);
   else panels[view]?.render(main, ui);
 }
 mode.onclick = switchMode;
@@ -184,3 +177,4 @@ window.addEventListener("pageshow", (event) => {
 });
 syncTheme();
 render();
+services.start();
