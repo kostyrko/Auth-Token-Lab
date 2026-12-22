@@ -1,4 +1,5 @@
 import { version } from "../../../package.json";
+import { createHistory } from "./history";
 import { createServices } from "./services";
 import { createSimulator } from "./simulator";
 import { createTokens } from "./tokens";
@@ -17,7 +18,15 @@ const dialog = find<HTMLDialogElement>("dialog");
 const theme = window.matchMedia("(prefers-color-scheme: dark)");
 const tokens = createTokens();
 const simulator = createSimulator();
-const panels: Partial<Record<View, Panel>> = { Simulator: simulator };
+const historyPanel = createHistory(() => {
+  ui.changed();
+  panels.Export?.clear();
+  panels.Compare?.clear();
+  panels.Inject?.clear();
+  panels["Generate tests"]?.clear();
+});
+const panels: Partial<Record<View, Panel>> = { Simulator: simulator, History: historyPanel };
+let writes = 0;
 let view: View = "Tokens";
 let serial = 1;
 let confirmAction: (() => void) | undefined;
@@ -64,7 +73,15 @@ const ui: UI = {
     go("Simulator");
   },
   checkContext: async () => services.verify(),
-  copy: (text) => navigator.clipboard.writeText(text),
+  copy: async (text) => {
+    if (!historyPanel.room(writes + 1)) throw new Error("History full");
+    writes++;
+    try {
+      await navigator.clipboard.writeText(text);
+    } finally {
+      writes--;
+    }
+  },
   meta: () => ({
     services: ui.services,
     epoch: ui.epoch,
@@ -72,8 +89,12 @@ const ui: UI = {
     cookiePresent: ui.demo,
   }),
   applyDemo: () => {},
-  audit: () => true,
-  room: () => true,
+  audit: historyPanel.audit,
+  room: (n) => {
+    if (historyPanel.room(n + writes)) return true;
+    notify("History full · Clear history to continue");
+    return false;
+  },
 };
 
 const services = createServices(

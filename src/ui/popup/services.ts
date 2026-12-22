@@ -27,6 +27,7 @@ export function createServices(
   let blocked = false;
   let stopped = false;
   let epoch = "";
+  let attempt = 0;
   function install(snapshot: Reading) {
     const same = epoch === snapshot.epoch;
     const ids = new Set(snapshot.groups.map((g) => g.id));
@@ -56,6 +57,7 @@ export function createServices(
   }
   async function read() {
     if (!discovery || paused || blocked || pending || !ui.room(2)) return;
+    const index = ++attempt;
     pending = true;
     update();
     const current = discovery;
@@ -64,8 +66,8 @@ export function createServices(
     pending = false;
     if (result.ok) {
       install(result.value);
-      ui.audit("Read", "APIs");
-      if (changed) ui.audit("Reassign required", "APIs");
+      ui.audit("Read", "APIs", index);
+      if (changed) ui.audit("Reassign required", "APIs", index);
     } else {
       blocked = ["Unavailable", "Denied"].includes(result.error);
       status =
@@ -74,7 +76,7 @@ export function createServices(
           : result.error === "Denied"
             ? "Access denied"
             : result.error;
-      ui.audit(result.error, "APIs");
+      ui.audit(result.error, "APIs", index);
       if (epoch) {
         ui.services = ui.services.filter((s) => s.source === "Manual");
         prune(ui.services.map((s) => s.id));
