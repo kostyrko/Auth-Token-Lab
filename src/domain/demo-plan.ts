@@ -73,3 +73,16 @@ export function matches(
   const check = preview(data, target, change, revision, plan.now);
   return check !== null && JSON.stringify(check) === JSON.stringify(plan);
 }
+
+export function canRestore(plan: Plan, data: Inputs, revision: number) {
+  if (plan.epoch !== data.epoch || revision !== plan.revision + 1) return false;
+  const { after } = plan;
+  if ("cookiePresent" in after) return data.cookiePresent === after.cookiePresent;
+  const sample = sampleFor(data, after.tokenId);
+  return (
+    sample?.exp === after.exp &&
+    sample.kind === after.kind &&
+    sample.services.length === plan.services.length &&
+    sample.services.every((id, index) => id === plan.services[index])
+  );
+}

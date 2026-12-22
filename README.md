@@ -117,7 +117,10 @@ are identical. Do not mix the two directories.
 - **Inject** changes only a synthetic fixture after preview and confirmation.
   It can simulate a missing Demo cookie, a different expiry or a malformed
   sample. It cannot change any page or browser credentials.
-  See [ATL-027](docs/qa/ATL-027.md).
+  **Restore** undoes the last confirmed change if the session still matches.
+  See [ATL-027](docs/qa/ATL-027.md) and [ATL-028](docs/qa/ATL-028.md).
+
+Run `npm run test:labs` to build and check the experimental package in Chromium and audit its output.
 
 ## Icons
 

@@ -1,5 +1,6 @@
 import {
   type Change,
+  canRestore,
   changes,
   matches,
   type Plan,
@@ -20,6 +21,7 @@ export function createInject(compare: ReturnType<typeof createCompare>) {
   let target: Target = targets[0];
   let change: Change = changes[0];
   let pending: Plan | null = null;
+  let undo: Plan | null = null;
 
   function leave() {
     pending = null;
@@ -27,8 +29,24 @@ export function createInject(compare: ReturnType<typeof createCompare>) {
 
   function clear() {
     leave();
+    undo = null;
     target = targets[0];
     change = changes[0];
+  }
+
+  function apply(ui: UI, plan: Plan, restore: boolean) {
+    const revision = ui.revision;
+    compare.capture(ui, "Before");
+    ui.applyDemo(restore ? plan.before : plan.after);
+    if (ui.revision === revision) ui.changed();
+    compare.capture(ui, "After");
+    undo = restore ? null : plan;
+    ui.notify(
+      restore
+        ? "Demo restored. Review the change in Compare."
+        : "Demo updated. Review the change in Compare.",
+    );
+    ui.refresh();
   }
 
   function render(root: HTMLElement, ui: UI) {
@@ -75,6 +93,25 @@ export function createInject(compare: ReturnType<typeof createCompare>) {
     const plan = pending;
     if (!plan) {
       form.append(btn("Preview", planChange, "primary"));
+      const previous = undo;
+      if (previous) {
+        const restore = () => {
+          if (undo !== previous || pending) return;
+          if (!ui.demo || !canRestore(previous, ui.meta(), ui.revision)) {
+            undo = null;
+            ui.audit("RESTORE_CONFLICT", "Demo");
+            ui.notify("Demo changed. Preview a new change to continue.");
+            return ui.refresh();
+          }
+          if (!ui.room(1) || !ui.audit("RESTORED", "Demo")) return;
+          undo = null;
+          apply(ui, previous, true);
+        };
+        form.append(
+          el("p", `Last change · ${previous.target} · ${previous.effect}`, "muted"),
+          btn("Restore", restore),
+        );
+      }
     } else {
       const names = plan.services.map(
         (id) => ui.services.find((item) => item.id === id)?.name ?? "Previous service",
@@ -92,12 +129,7 @@ export function createInject(compare: ReturnType<typeof createCompare>) {
           return ui.refresh();
         }
         if (!ui.room(1) || !ui.audit("INJECTED", "Demo")) return ui.refresh();
-        compare.capture(ui, "Before");
-        ui.applyDemo(plan.after);
-        if (ui.revision === plan.revision) ui.changed();
-        compare.capture(ui, "After");
-        ui.notify("Demo updated. Review the change in Compare.");
-        ui.refresh();
+        apply(ui, plan, false);
       };
       actions.append(
         btn("Cancel", () => {

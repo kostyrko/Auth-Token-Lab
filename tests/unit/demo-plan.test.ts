@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matches, preview } from "../../src/domain/demo-plan";
+import { canRestore, matches, preview } from "../../src/domain/demo-plan";
 
 function data() {
   return {
@@ -51,5 +51,32 @@ describe("Synthetic preview", () => {
     const altered = data();
     altered.summaries[0]?.services.pop();
     expect(matches(plan, altered, 8, "Session A", "Expired", 700)).toBe(false);
+  });
+});
+
+describe("Restore", () => {
+  it("allows only R+1 in the original epoch with an unchanged post-image", () => {
+    const source = data();
+    const cookie = preview(source, "qa_session · /", "Expired", 3, 696);
+    if (!cookie) throw new Error("Missing sample");
+    expect(canRestore(cookie, source, 4)).toBe(false);
+    source.cookiePresent = false;
+    expect(canRestore(cookie, source, 3)).toBe(false);
+    expect(canRestore(cookie, source, 4)).toBe(true);
+    expect(canRestore(cookie, source, 5)).toBe(false);
+    expect(canRestore(cookie, { ...source, epoch: "other" }, 4)).toBe(false);
+  });
+  it("detects edited token metadata or service membership", () => {
+    const source = data();
+    const plan = preview(source, "Session A", "Shorten expiry", 3, 696);
+    const [sample] = source.summaries;
+    if (!plan || !sample) throw new Error("Missing sample");
+    sample.exp = 726;
+    expect(canRestore(plan, source, 4)).toBe(true);
+    sample.kind = "Malformed";
+    expect(canRestore(plan, source, 4)).toBe(false);
+    sample.kind = "Demo";
+    sample.services.pop();
+    expect(canRestore(plan, source, 4)).toBe(false);
   });
 });

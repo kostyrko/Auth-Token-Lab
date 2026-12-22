@@ -92,3 +92,54 @@ test("revision change, target change and leaving Demo revoke the action", async 
   await expect(preview).toHaveCount(0);
   await expect(page.getByText("Revision 1")).toBeVisible();
 });
+
+test("Restore consumes its undo step and Compare records missing → present", async ({ page }) => {
+  const action = (name: string) => page.getByRole("button", { name, exact: true });
+  await action("Inject").click();
+  await action("Preview").click();
+  await action("Confirm").click();
+  await action("Restore").evaluate((element) => {
+    const button = element as HTMLButtonElement;
+    button.click();
+    button.click();
+  });
+  await expect(page.getByText("Revision 2")).toBeVisible();
+  await expect(action("Restore")).toHaveCount(0);
+  await action("Compare").click();
+  await expect(page.getByText(/qa_session.*Missing → Present/)).toBeVisible();
+});
+
+test("Restore refuses conflicts, and clearing removes undo state", async ({ page }) => {
+  const action = (name: string) => page.getByRole("button", { name, exact: true });
+  await action("Inject").click();
+  await action("Preview").click();
+  await action("Confirm").click();
+  await action("External edit").click();
+  await action("Restore").click();
+  await expect(page.getByText("Revision 2")).toBeVisible();
+  await expect(page.getByText(/Demo changed/)).toBeVisible();
+  await expect(action("Restore")).toHaveCount(0);
+  await page.getByLabel("Demo target").selectOption({ label: "Session A" });
+  await action("Preview").click();
+  await action("Confirm").click();
+  await expect(action("Restore")).toBeVisible();
+  await action("Clear panels").click();
+  await expect(action("Restore")).toHaveCount(0);
+});
+
+test("a second change replaces the first undo and leaves the first change in place", async ({
+  page,
+}) => {
+  const action = (name: string) => page.getByRole("button", { name, exact: true });
+  await action("Inject").click();
+  await action("Preview").click();
+  await action("Confirm").click();
+  await page.getByLabel("Demo target").selectOption({ label: "Session A" });
+  await action("Preview").click();
+  await action("Confirm").click();
+  await action("Restore").click();
+  await expect(action("Restore")).toHaveCount(0);
+  await action("Compare").click();
+  await expect(page.getByText(/qa_session.*Missing → Missing/)).toBeVisible();
+  await expect(page.getByText(/expiry.*→/)).toHaveCount(2);
+});

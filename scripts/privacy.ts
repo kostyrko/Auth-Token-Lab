@@ -208,7 +208,12 @@ const channels = [
 type Channel = (typeof channels)[number];
 type Findings = Partial<Record<Channel, number>>;
 
-export function auditPrivacy(root: string, config: Config, extra: readonly string[] = []) {
+export function auditPrivacy(
+  root: string,
+  config: Config,
+  extra: readonly string[] = [],
+  folder: "dist" | "dist-labs" = "dist",
+) {
   const findings: Findings = {};
   let devTools = 0;
   function add(channel: Channel, n = 1) {
@@ -278,7 +283,7 @@ export function auditPrivacy(root: string, config: Config, extra: readonly strin
     );
   });
 
-  const dist = join(root, "dist");
+  const dist = join(root, folder);
   probe("files", () => {
     directory(join(root, "public"));
     directory(join(root, "public", "icons"));
