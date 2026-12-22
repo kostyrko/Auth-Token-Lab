@@ -1,0 +1,71 @@
+:root {
+  color-scheme: light dark;
+  --paper: #ffffff;
+  --surface: #f5f8fb;
+  --text: #142231;
+  --muted: #546478;
+  --line: #dde4ec;
+  --outline: #a8bbce;
+  --accent: #007990;
+  font-family: system-ui, sans-serif;
+  color: var(--text);
+  background: var(--paper);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0e1117;
+    --surface: #181d26;
+    --text: #f0f3f8;
+    --muted: #a8b5c7;
+    --line: #2b323e;
+    --outline: #48586e;
+    --accent: #45daee;
+  }
+}
+
+body {
+  width: 440px;
+  /* Chrome sizes the toolbar popup before the viewport has its final width. */
+  max-width: 100%;
+  margin: 0;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.5px;
+}
+
+#version {
+  margin-left: auto;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+main {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 28px 16px 40px;
+}
+
+p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}

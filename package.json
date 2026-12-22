@@ -1,0 +1,27 @@
+{
+  "name": "auth-token-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@11.21.3",
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "scripts": {
+    "check": "tsc --noEmit && biome check .",
+    "build": "vite build && node scripts/check-build.ts",
+    "test:unit": "vitest run tests/unit",
+    "test:ui": "playwright test --project=ui",
+    "test:extension": "playwright test --project=extension",
+    "test": "npm run check && npm run build && npm run test:unit && npm run test:ui && npm run test:extension"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@playwright/test": "1.66.1",
+    "@types/chrome": "0.3.10",
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  }
+}

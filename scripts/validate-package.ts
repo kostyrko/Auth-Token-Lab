@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import { statSync } from "node:fs";
+import { resolve } from "node:path";
+import type manifest from "../public/manifest.json";
+
+export function validatePackage(directory: string, metadata: typeof manifest) {
+  function requireFile(path: string) {
+    assert.match(path, /^[\w.-]+(?:\/[\w.-]+)*$/, "Only package-relative paths are allowed");
+    assert(!path.split("/").includes(".."), "Path leaves the extension directory");
+    const file = statSync(resolve(directory, path), { throwIfNoEntry: false });
+    assert(file?.isFile() && file.size > 0, `Missing or empty extension file: ${path}`);
+  }
+
+  requireFile(metadata.action.default_popup);
+  for (const icon of Object.values(metadata.icons)) requireFile(icon);
+  for (const icon of Object.values(metadata.action.default_icon)) requireFile(icon);
+}

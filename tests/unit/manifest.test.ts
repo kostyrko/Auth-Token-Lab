@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { version } from "../../package.json";
+import manifest from "../../public/manifest.json";
+import { validatePackage } from "../../scripts/validate-package";
+
+describe("extension package", () => {
+  it("declares only the permissionless MV3 popup", () => {
+    expect(manifest).toEqual({
+      manifest_version: 3,
+      name: "Auth Token Lab",
+      version,
+      minimum_chrome_version: "106",
+      action: {
+        default_title: "Auth Token Lab",
+        default_popup: "popup.html",
+        default_icon: { "16": "icons/lab-16.png", "32": "icons/lab-32.png" },
+      },
+      icons: {
+        "16": "icons/lab-16.png",
+        "32": "icons/lab-32.png",
+        "48": "icons/lab-48.png",
+        "128": "icons/lab-128.png",
+      },
+      permissions: [],
+      content_security_policy: { extension_pages: expect.any(String) },
+    });
+  });
+
+  it("restricts scripts, styles and images to the package and blocks connections", () => {
+    const directives = manifest.content_security_policy.extension_pages.split(/;\s*/);
+    expect(directives.sort()).toEqual([
+      "base-uri 'none'",
+      "connect-src 'none'",
+      "default-src 'none'",
+      "form-action 'none'",
+      "img-src 'self'",
+      "object-src 'none'",
+      "script-src 'self'",
+      "style-src 'self'",
+    ]);
+  });
+
+  it("rejects a missing popup on a copy and still accepts the original package", () => {
+    const invalid = structuredClone(manifest);
+    invalid.action.default_popup = "missing-popup.html";
+
+    expect(() => validatePackage("dist", invalid)).toThrow(
+      "Missing or empty extension file: missing-popup.html",
+    );
+    expect(() => validatePackage("dist", manifest)).not.toThrow();
+  });
+});
