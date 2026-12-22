@@ -1,0 +1,42 @@
+<section id="download">
+  <span class="kicker">Chrome extension · v{{version}}</span>
+  <h2>Download Auth Token Lab</h2>
+  <p>These are QA preview builds. Use a separate Chrome test profile and synthetic samples. Both packages include the offline guide.</p>
+  <div class="downloads">
+    <article>
+      <h3>MVP</h3>
+      <p>Inspect a test JWT, map APIs, compare cookie lifetimes and run expiry or HTTP simulations.</p>
+      <a class="button secondary" href="./downloads/auth-token-lab-{{version}}-mvp.zip" download>Download MVP <span>ZIP ↓</span></a>
+    </article>
+    <article>
+      <h3>Labs <span class="kicker">Experimental</span></h3>
+      <p>Everything in MVP plus Compare, Inject for Demo fixtures and Playwright test generation.</p>
+      <a class="button secondary" href="./downloads/auth-token-lab-{{version}}-labs.zip" download>Download Labs <span>ZIP ↓</span></a>
+    </article>
+  </div>
+  <h3>Install in Chrome</h3>
+  <ol class="steps">
+    <li>Extract one ZIP into a dedicated folder. Keep the folder in place while the extension is installed.</li>
+    <li>Open <code>chrome://extensions/</code>, turn on <strong>Developer mode</strong> and choose <strong>Load unpacked</strong>.</li>
+    <li>Select the folder containing <code>manifest.json</code>. Pin the flask from the Extensions menu. Chrome opens the offline guide on first install.</li>
+  </ol>
+  <p>For an update, replace the files in the same folder with the new build and click <strong>Reload</strong> on the extension card. Reopen the guide from the popup footer.</p>
+</section>
+<section id="screenshots">
+  <h2>Inside the extension</h2>
+  <p>These screenshots show the Labs build with sample data. Select an image to see the full size.</p>
+  <div class="gallery">
+    <figure>
+      <a href="./screens/jwt.png"><img src="./screens/jwt.png" width="440" height="600" alt="Example JWT with reports:download in the permissions panel"></a>
+      <figcaption>JWT inspector</figcaption>
+    </figure>
+    <figure>
+      <a href="./screens/sessions.png"><img src="./screens/sessions.png" width="440" height="600" alt="Web API and Management API sharing session A"></a>
+      <figcaption>Shared session</figcaption>
+    </figure>
+    <figure>
+      <a href="./screens/expiry.png"><img src="./screens/expiry.png" width="440" height="600" alt="The simulator checking the expiry boundary"></a>
+      <figcaption>Expiry test</figcaption>
+    </figure>
+  </div>
+</section>

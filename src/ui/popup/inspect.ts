@@ -6,7 +6,7 @@ import { tokenClock } from "./token-clock";
 import { inputMessages, testTokenInput } from "./token-editor";
 import { btn, el, type Panel, type UI } from "./ui";
 
-function example() {
+export function exampleJWT() {
   const encode = (data: object) =>
     btoa(JSON.stringify(data)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
   const now = Math.floor(Date.now() / 1000);
@@ -54,7 +54,7 @@ export function createInspector(startWithExample = false): Panel {
     };
     function show(sample: boolean) {
       if (!input.isConnected) return;
-      const result = values.put(sample ? example() : input.value);
+      const result = values.put(sample ? exampleJWT() : input.value);
       input.value = "";
       if ("error" in result) return reject(result.error);
       const id = result.id;

@@ -5,13 +5,19 @@ Inspect a sample JWT, model how several APIs share a session and check
 what should happen at the exact moment a token expires. Everything runs
 locally without an account, cloud service or AI provider.
 
-[Install](#install) · [Try Demo](#try-demo) · [Check a QA page](#check-a-qa-page) · [Labs features](#experimental-build) · [Developer checks](#local-checks)
+[Online guide](https://kostyrko.github.io/Auth-Token-Lab/) · [Try the interactive demo](https://kostyrko.github.io/Auth-Token-Lab/demo.html#example) · [Download the extension](https://kostyrko.github.io/Auth-Token-Lab/#download) · [Changelog](https://kostyrko.github.io/Auth-Token-Lab/#changelog)
+
+The browser demo lets you [test expiry](https://kostyrko.github.io/Auth-Token-Lab/demo.html#example)
+or [split a shared session](https://kostyrko.github.io/Auth-Token-Lab/demo.html#demo)
+using built-in samples. It runs without installation and has no access to your
+tabs or clipboard. [Install the extension](#install) for API detection and
+your own synthetic test samples.
 
 **Use a dedicated test profile and synthetic samples.** Only inspect
 applications you have permission to test. Closing the popup ends the
 session. Copies may remain in your system clipboard and its history.
 
-**Local evaluation only.** The [0.1.0 regression report](docs/qa/ATL-033.md)
+**QA preview.** The [0.1.0 regression report](docs/qa/ATL-033.md)
 lists outstanding native checks. The 0.3.0 build still needs a manual
 review and the two-person pilot.
 
@@ -226,6 +232,37 @@ gone. Turn off Developer mode if you enabled it only for this check.
   check in a disposable copy.
 - Check the [pilot scorecard](docs/pilot.md) for native toolbar tasks,
   independent reproduction and the release decision criteria.
+
+## Publishing the guide
+
+Edit [the offline guide](public/guide.html) and its [stylesheet](public/guide.css)
+to update both editions. The [site builder](scripts/build-pages.ts) links the
+web edition to the sample-only demo and adds downloads, screenshot examples
+and a [changelog](site/changelog.html). Keep the first changelog entry in
+sync with the extension version.
+
+With the project's Node version, `zip` and `unzip` installed, run the following
+from the repository root.
+
+```sh
+npm ci
+npx playwright install chromium
+npm run build:pages
+npm run test:pages
+npm run preview:pages
+```
+
+Open the printed URL with the `/Auth-Token-Lab/` prefix. The build checks
+both extension packages and captures the Labs UI in a fresh browser using
+synthetic fixtures. The tests download both ZIPs and compare every file
+with the corresponding build.
+
+The [Pages workflow](.github/workflows/pages.yml) validates pull requests
+that touch the site or its inputs. Changes on `main` deploy only `_site/`
+after checks pass. To rebuild the current site manually, run **Actions →
+Publish Auth Token Lab → Run workflow** on `main`. Keep **Settings → Pages
+→ Source** set to **GitHub Actions**. The offline guide stays bundled in
+each extension ZIP and never loads the hosted site.
 
 ## Experimental build
 

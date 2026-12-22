@@ -1,0 +1,225 @@
+body {
+  width: 100%;
+  height: auto;
+  max-height: none;
+  background: var(--surface);
+}
+.shell {
+  width: min(1060px, calc(100% - 72px));
+  margin-inline: auto;
+}
+header {
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+}
+header .shell {
+  display: flex;
+  align-items: center;
+  font-size: 20px;
+  min-height: 76px;
+  gap: 12px;
+  letter-spacing: -0.04em;
+}
+a {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 650;
+}
+header a {
+  margin-left: auto;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.layout {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 0.86fr) minmax(455px, 1.14fr);
+  margin-block: 42px;
+  gap: clamp(32px, 6vw, 88px);
+}
+aside {
+  position: sticky;
+  top: 28px;
+  padding-top: 6px;
+}
+.eyebrow {
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+  font-size: 13px;
+}
+.choices {
+  display: inline-flex;
+  border-radius: 12px;
+  margin-block: 12px 30px;
+  border: 1px solid var(--line);
+  padding: 4px;
+  background: var(--paper);
+}
+.choices a {
+  border-radius: 8px;
+  padding: 8px 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+header a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.23em;
+}
+.choices a:hover {
+  background: var(--tint);
+}
+.choices a[aria-current] {
+  background: var(--accent);
+  color: var(--paper);
+}
+h1 {
+  letter-spacing: -0.04em;
+  font-size: clamp(32px, 3.8vw, 48px);
+  line-height: 1.14;
+  text-wrap: balance;
+}
+aside ol {
+  padding: 0;
+  list-style: none;
+  margin-block: 28px;
+  counter-reset: step;
+}
+aside li {
+  position: relative;
+  padding-left: 46px;
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--muted);
+  counter-increment: step;
+}
+aside li + li {
+  margin-top: 20px;
+}
+aside li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  width: 32px;
+  height: 32px;
+  text-align: center;
+  line-height: 32px;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--tint);
+  border-radius: 16px;
+}
+aside strong {
+  color: var(--text);
+  font-weight: 650;
+}
+aside code {
+  color: var(--accent);
+  font-size: 14px;
+}
+.boundary {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.lab {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: clip;
+  box-shadow: 0 12px 30px rgb(3 23 48 / 0.06);
+}
+.heading {
+  padding: 12px 17px 4px;
+}
+main {
+  padding: 18px;
+  background: var(--surface);
+  min-height: 360px;
+  gap: 14px;
+}
+main .card {
+  padding: 18px;
+}
+main .stack {
+  gap: 12px;
+}
+main .token-card details[open] p {
+  margin-block: 8px;
+}
+main .token-card details[open] button {
+  color: var(--accent);
+}
+main .sim-outcome {
+  color: var(--accent);
+}
+main .simulation .card:has(.sim-outcome) {
+  border-color: var(--accent);
+}
+@media (max-width: 860px) {
+  .shell {
+    width: min(600px, calc(100% - 40px));
+  }
+  .layout {
+    display: block;
+    margin-block: 24px;
+  }
+  aside {
+    position: static;
+  }
+  .choices {
+    margin-bottom: 14px;
+  }
+  aside ol {
+    margin-block: 16px;
+  }
+  aside li {
+    font-size: 15px;
+    padding-left: 34px;
+  }
+  aside li + li {
+    margin-top: 9px;
+  }
+  aside li::before {
+    width: 24px;
+    height: 24px;
+    line-height: 24px;
+    font-size: 13px;
+  }
+  .boundary {
+    padding-top: 10px;
+    margin-bottom: 20px;
+  }
+}
+@media (max-width: 520px) {
+  .shell {
+    width: calc(100% - 24px);
+  }
+  header .shell {
+    gap: 6px;
+    font-size: 16px;
+    min-height: 60px;
+  }
+  header a {
+    font-size: 13px;
+  }
+  header img {
+    width: 29px;
+    height: 29px;
+  }
+  h1 {
+    font-size: 28px;
+  }
+  .choices a {
+    padding: 7px 12px;
+  }
+  .heading {
+    padding: 8px;
+  }
+  main,
+  main .card {
+    padding: 10px;
+  }
+}
