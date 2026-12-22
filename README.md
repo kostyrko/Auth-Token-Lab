@@ -8,7 +8,7 @@ No account, cloud service or AI provider is required.
 applications you have permission to test. Closing the popup ends the
 session. Copies may remain in your system clipboard and its history.
 
-**Local evaluation only.** The [regression report](docs/qa/ATL-024.md) lists the remaining native checks. Release approval is pending the two-person pilot.
+**Local evaluation only.** The [regression report](docs/qa/ATL-033.md) lists the remaining native checks. Release approval is pending the two-person pilot.
 
 ## Install the unpacked MVP
 
@@ -132,6 +132,10 @@ Run `npm run test:labs` to build and check the experimental package in Chromium 
 Run `npm run test:project-fit` to check [two disposable Playwright
 projects](docs/qa/ATL-032.md) offline. One already covers the boundary.
 The other consumes the exported case through its existing Page Object.
+
+The [storage and side panel decision](docs/decisions/ATL-029.md) and
+[Playwright integration decision](docs/decisions/ATL-033.md) explain why
+the current build keeps the local popup and reviewed exports.
 
 ## Icons
 
