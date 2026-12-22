@@ -13,7 +13,13 @@ const script = readdirSync(assets)
   .filter((name) => name.endsWith(".js"))
   .map((name) => readFileSync(`${assets}/${name}`, "utf8"))
   .join("\n");
-for (const label of ["Capture Before", "· Experimental", "Remove qa_session", "Review selection"]) {
+for (const label of [
+  "Capture Before",
+  "· Experimental",
+  "Remove qa_session",
+  "Review selection",
+  "Playwright TypeScript",
+]) {
   assert.equal(script.includes(label), labs, "Unexpected experimental feature set");
 }
 console.log("Verified the packaged manifest, popup and icons.");

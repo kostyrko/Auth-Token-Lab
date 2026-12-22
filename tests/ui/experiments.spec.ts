@@ -161,7 +161,7 @@ test("select three cases on different pages, preserve order and review a new cri
   await page.getByLabel("Shared token").check();
   await expect(page.getByText("3 of 16")).toBeVisible();
   await action("Review selection").click();
-  const names = ["1. Concurrent requests", "2. At expiration", "3. Shared token"];
+  const names = ["1. Concurrent requests", "2. At expiration", "3. Shared token", "Export suite"];
   await expect(page.getByRole("heading", { level: 3 })).toHaveText(names);
   const item = page.locator("section").filter({ hasText: "2. At expiration" });
   await item.getByRole("button", { name: "Confirm expectation" }).click();
@@ -174,4 +174,73 @@ test("select three cases on different pages, preserve order and review a new cri
   await action("Review selection").click();
   await expect(page.getByRole("heading", { level: 3 })).toHaveText(names);
   await expect(item.getByText("IN_WINDOW · USER · Draft")).toBeVisible();
+  await action("Preview suite").click();
+  const { cases } = JSON.parse(await page.getByLabel("Suite preview").inputValue());
+  expect(cases).toEqual([
+    expect.objectContaining({ id: "concurrent", source: "FIXTURE" }),
+    expect.objectContaining({
+      id: "atExpiry",
+      layer: "API",
+      expected: "IN_WINDOW",
+      source: "USER",
+      confirmed: false,
+    }),
+    expect.objectContaining({ id: "shared", source: "FIXTURE" }),
+  ]);
+  await action("Edit selection").click();
+  await expect(page.getByLabel("Suite preview")).toHaveCount(0);
+});
+
+test("preview requires fresh confirmation per format and invalidates on edits or expiry", async ({
+  page,
+}) => {
+  const action = (name: string) => page.getByRole("button", { name, exact: true });
+  await action("Generate tests").click();
+  await page.getByLabel("At expiration").check();
+  await action("Review selection").click();
+  await action("Confirm expectation").click();
+  await action("Preview suite").click();
+  const actual = JSON.parse(await page.getByLabel("Suite preview").inputValue());
+  expect(actual.cases).toEqual([
+    {
+      id: "atExpiry",
+      source: "FIXTURE",
+      confirmed: true,
+      layer: "Client",
+      expected: "EXPIRED",
+      input: { atSec: 60, nbfSec: 5, expSec: 60 },
+    },
+  ]);
+  const stale = await action("Confirm copy").elementHandle();
+  await page.getByLabel("Expected").selectOption({ label: "IN_WINDOW · USER" });
+  await stale?.evaluate((node) => (node as HTMLButtonElement).click());
+  await expect(page.getByText("Copies 0")).toBeVisible();
+  await expect(action("Confirm copy")).toHaveCount(0);
+  await action("Preview suite").click();
+  await action("Cancel").click();
+  await expect(page.getByText("Copies 0")).toBeVisible();
+  await action("Preview suite").click();
+  await action("External edit").click();
+  await action("Confirm copy").click();
+  await expect(page.getByText("Copies 0")).toBeVisible();
+  await expect(action("Confirm copy")).toHaveCount(0);
+  await action("Preview suite").click();
+  await page.getByLabel("Format").selectOption({ label: "Markdown" });
+  await expect(action("Confirm copy")).toHaveCount(0);
+  await action("Preview suite").click();
+  await expect(page.getByLabel("Suite preview")).toHaveValue(/Draft · IN_WINDOW · USER/);
+  await action("Confirm copy").click();
+  await expect(page.getByText("Copies 1")).toBeVisible();
+  await expect(action("Confirm copy")).toHaveCount(0);
+  await action("Deny copy").click();
+  await action("Preview suite").click();
+  await action("Confirm copy").click();
+  await expect(page.getByText("Clipboard blocked")).toBeVisible();
+  await expect(page.getByText("Copies 1")).toBeVisible();
+  await page.clock.setFixedTime(new Date(0));
+  await action("Preview suite").click();
+  await page.clock.setFixedTime(new Date(60_000));
+  await action("Confirm copy").click();
+  await expect(page.getByText(/Preview expired/)).toBeVisible();
+  await expect(page.getByText("Copies 1")).toBeVisible();
 });

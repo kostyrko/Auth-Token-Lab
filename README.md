@@ -122,7 +122,10 @@ are identical. Do not mix the two directories.
 
 - **Generate tests** lets you select cases in order, choose the evidence layer
   and review each proposed expectation. Changing it resets confirmation.
-  See [ATL-030](docs/qa/ATL-030.md).
+  Preview and copy JSON, Markdown, an AI prompt or a Playwright TypeScript
+  draft. Pair the helper with exported JSON and a reviewed project fixture.
+  Missing adapters and unconfirmed expectations fail the draft.
+  See [selection](docs/qa/ATL-030.md) and [export](docs/qa/ATL-031.md).
 
 Run `npm run test:labs` to build and check the experimental package in Chromium and audit its output.
 

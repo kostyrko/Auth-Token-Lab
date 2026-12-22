@@ -24,6 +24,9 @@ const sample = {
 const revision = el("p", "Revision 0");
 const output = el("main");
 const message = el("p");
+let denied = false;
+let writes = 0;
+const copied = el("p", "Copies 0");
 let active: Panel | undefined;
 const ui: UI = {
   demo: true,
@@ -60,7 +63,10 @@ const ui: UI = {
     message.textContent = text;
   },
   simulate: () => {},
-  copy: async () => {},
+  copy: async () => {
+    if (denied) throw new Error("Blocked");
+    copied.textContent = `Copies ${++writes}`;
+  },
   refresh: () => {
     output.replaceChildren();
     active?.render(output, ui);
@@ -76,6 +82,9 @@ for (const name of Object.keys(panels) as View[]) {
   controls.append(btn(name, () => ui.go(name)));
 }
 controls.append(
+  btn("Deny copy", () => {
+    denied = true;
+  }),
   btn("External edit", () => ui.changed()),
   btn("Switch to manual", () => {
     ui.demo = false;
@@ -90,5 +99,5 @@ controls.append(
     ui.refresh();
   }),
 );
-document.body.append(controls, output, message, revision);
+document.body.append(controls, output, message, revision, copied);
 ui.go("Compare");

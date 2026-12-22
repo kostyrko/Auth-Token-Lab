@@ -6,6 +6,7 @@ import {
   layers,
   type Selected,
 } from "../../domain/suite";
+import { type Format, formats, suiteArtifact } from "../../domain/suite-export";
 import { choice } from "./choices";
 import { btn, el, type UI } from "./ui";
 
@@ -22,14 +23,26 @@ export function createGenerate() {
   let suite = createSuite();
   let page = 0;
   let reviewing = false;
+  let format: Format = "JSON";
+  let invalidate: (expired?: boolean) => void = () => {};
+  let tick = () => {};
+
+  function leave() {
+    invalidate();
+    invalidate = () => {};
+    tick = () => {};
+  }
 
   function clear() {
+    leave();
+    format = "JSON";
     suite = createSuite();
     page = 0;
     reviewing = false;
   }
 
   function render(root: HTMLElement, ui: UI) {
+    leave();
     const count = el("span", "", "badge");
     const header = el("div", "", "row");
     header.append(el("h2", "Generate tests"), count);
@@ -40,6 +53,7 @@ export function createGenerate() {
     selected();
 
     function update() {
+      invalidate(true);
       ui.changed();
       selected();
     }
@@ -156,6 +170,97 @@ export function createGenerate() {
       sync();
       root.append(card);
     }
+    const box = el("section", "", "stack card");
+    const preview = el("div", "", "stack");
+    const now = () => Date.now();
+    type Ticket = { text: string; at: number; revision: number; epoch: string };
+    let active: Ticket | null = null;
+    let saving: Ticket | null = null;
+    invalidate = (expired = false) => {
+      if (active && expired) ui.notify("Preview expired. Review the suite again.");
+      active = saving = null;
+      preview.replaceChildren();
+    };
+    const live = (ticket: Ticket) =>
+      ticket.epoch === ui.epoch &&
+      ticket.revision === ui.revision &&
+      now() >= ticket.at &&
+      now() - ticket.at < 60_000;
+    tick = () => {
+      if (active && !live(active)) invalidate(true);
+    };
+    async function copy(ticket: Ticket) {
+      if (active !== ticket) return;
+      const current = await ui.checkContext().catch(() => false);
+      if (active !== ticket) return;
+      if (!current || !live(ticket)) return invalidate(true);
+      if (!ui.room(1)) return;
+      active = null;
+      saving = ticket;
+      preview.replaceChildren();
+      let code = "COPIED";
+      try {
+        await ui.copy(ticket.text);
+      } catch {
+        code = "COPY_DENIED";
+      }
+      if (saving !== ticket || ui.revision !== ticket.revision || ui.epoch !== ticket.epoch) return;
+      saving = null;
+      ui.audit(code, "Simulation");
+      ui.notify(code === "COPIED" ? "Suite copied" : "Clipboard blocked");
+    }
+    function open() {
+      invalidate();
+      if (!ui.room(2)) return;
+      const text = suiteArtifact(
+        { version: 1, revision: suite.revision, cases: suite.selected },
+        format,
+      );
+      if (!text) return ui.notify("Check the suite and its size before copying.");
+      if (!ui.audit("PREVIEWED", "Simulation")) return;
+      const ticket = { text, at: now(), revision: ui.revision, epoch: ui.epoch };
+      active = ticket;
+      const content = el("textarea", "", "wide");
+      content.setAttribute("aria-label", "Suite preview");
+      content.readOnly = true;
+      content.rows = 8;
+      content.value = text;
+      if (format === "Playwright TypeScript") {
+        preview.append(
+          el(
+            "p",
+            "Reusable draft only. Copy JSON separately for the selected cases. Supply your project fixtures.",
+            "warning",
+          ),
+        );
+      }
+      const actions = el("div", "", "actions");
+      actions.append(
+        btn("Cancel", () => {
+          if (active !== ticket) return;
+          invalidate();
+          ui.audit("CANCELLED", "Simulation");
+        }),
+        btn("Confirm copy", () => void copy(ticket), "primary"),
+      );
+      preview.append(content, actions);
+      content.focus();
+    }
+    box.append(
+      el("h3", "Export suite"),
+      el(
+        "p",
+        "Local draft only. Nothing runs or leaves the popup until you copy it.",
+        "small muted",
+      ),
+      choice<Format>("Format", formats, format, (value) => {
+        invalidate();
+        format = value;
+      }),
+      btn("Preview suite", open),
+      preview,
+    );
+    root.append(box);
   }
-  return { render, clear };
+  return { render, clear, leave, tick: () => tick() };
 }
