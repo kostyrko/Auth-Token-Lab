@@ -73,6 +73,7 @@ function card(page: Page, id: string) {
 }
 
 async function changeManagement(page: Page, id = "A") {
+  await button(page, `Session ${id}`).click();
   await card(page, id)
     .getByText(/Used by/)
     .click();
@@ -111,4 +112,67 @@ test("single and shared assignments require a review and reject a stale revision
   await button(page, "Replace assignment").click();
   await expect(page.getByRole("status")).toHaveText("Reassign required");
   await expect(card(page, "A")).toContainText("Web API + Management API");
+});
+
+async function assign(page: Page, service: string, input: string) {
+  await button(page, "Add token").click();
+  await page.getByRole("checkbox", { name: service, exact: true }).check();
+  await page.getByLabel("Test token", { exact: true }).fill(input);
+  await button(page, "Assign").click();
+}
+
+test("copies the selected record with one explicit scheme and rejects denied writes", async ({
+  page,
+}) => {
+  await assign(page, "Web API", "  bEaReR  TEST_A  ");
+  await button(page, "Copy token").click();
+  await expect(page.getByRole("status")).toContainText("Clipboard blocked");
+  await button(page, "Accept writes").click();
+  await expect(page.locator("#receipt")).toHaveText("No write");
+  await button(page, "Copy token").click();
+  await expect(page.locator("#receipt")).toHaveText("Raw A");
+  await expect(page.getByRole("status")).toHaveText("Token copied");
+  await button(page, "Copy with Bearer").click();
+  await expect(page.locator("#receipt")).toHaveText("Bearer A");
+  await assign(page, "Reports API", "TEST_B");
+  await button(page, "Copy with Bearer").click();
+  await expect(page.locator("#receipt")).toHaveText("Bearer B");
+  await button(page, "Session A").click();
+  await button(page, "Copy token").click();
+  await expect(page.locator("#receipt")).toHaveText("Raw A");
+});
+
+test("clearing a session invalidates a late clipboard acknowledgement", async ({ page }) => {
+  await assign(page, "Web API", "TEST_A");
+  await button(page, "Defer write").click();
+  await button(page, "Copy token").click();
+  await expect(button(page, "Copy with Bearer")).toBeDisabled();
+  await button(page, "Clear session").click();
+  await button(page, "Complete write").click();
+  await expect(page.getByRole("status")).toBeEmpty();
+});
+
+test("reveal hides on timeout, focus loss, card change and clear", async ({ page }) => {
+  await page.clock.install();
+  await assign(page, "Web API", "TEST_A");
+  await assign(page, "Reports API", "TEST_B");
+  const visible = () =>
+    page.evaluate(() => document.querySelector("main")?.textContent.includes("TEST_B"));
+  const reveal = button(page, "Reveal");
+  await reveal.click();
+  expect(await visible()).toBe(true);
+  await page.clock.fastForward(10_000);
+  expect(await visible()).toBe(false);
+  await reveal.click();
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  expect(await visible()).toBe(false);
+  await reveal.click();
+  await button(page, "Session A").click();
+  expect(await visible()).toBe(false);
+  await button(page, "Session B").click();
+  expect(await visible()).toBe(false);
+  await reveal.click();
+  await button(page, "Clear session").click();
+  expect(await visible()).toBe(false);
+  await expect(reveal).toHaveCount(0);
 });

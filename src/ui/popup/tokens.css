@@ -1,0 +1,42 @@
+.token-card,
+.token-card * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.token-card .token-selector {
+  margin-right: auto;
+  font-weight: 650;
+}
+
+.token-card .token-selector[aria-expanded="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.token-card .token-services {
+  font-weight: 550;
+  margin: 0;
+}
+
+.token-value {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.token-value code {
+  max-height: 84px;
+  overflow: auto;
+  user-select: all;
+  flex: 1;
+}
+
+.token-copy {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: 1fr 1.3fr;
+}

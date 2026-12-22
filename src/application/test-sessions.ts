@@ -1,4 +1,8 @@
-import { type Accepted, EphemeralValues } from "../platform/browser/ephemeral-values";
+import {
+  type Accepted,
+  type CopyFormat,
+  EphemeralValues,
+} from "../platform/browser/ephemeral-values";
 
 export type Session = { id: string; services: string[]; source: "Manual" | "Demo" };
 export type Assignment = Accepted | { error: "SELECT_SERVICE" | "UNKNOWN_SESSION" };
@@ -6,6 +10,15 @@ export type Assignment = Accepted | { error: "SELECT_SERVICE" | "UNKNOWN_SESSION
 export class TestSessions {
   #values = new EphemeralValues();
   #sessions = new Map<string, Session>();
+
+  revealForView(id: string) {
+    if (this.#sessions.get(id)?.source !== "Manual") return;
+    return this.#values.revealForView(id);
+  }
+
+  copyAs(id: string, format: CopyFormat, write: (text: string) => Promise<void>) {
+    return this.#values.copyAs(id, format, write);
+  }
 
   list(): Session[] {
     return Array.from(this.#sessions.values(), (item) => ({

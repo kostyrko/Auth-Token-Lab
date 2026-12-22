@@ -5,6 +5,9 @@ import { btn, el, type UI } from "../../../src/ui/popup/ui";
 const tokens = createTokens();
 const root = el("main");
 const notification = el("p");
+const receipt = el("p", "No write");
+receipt.id = "receipt";
+let resolveWrite: (() => void) | undefined;
 notification.setAttribute("role", "status");
 const ui: UI = {
   demo: false,
@@ -48,6 +51,26 @@ const ui: UI = {
 document.body.append(
   root,
   notification,
+  receipt,
+  btn("Accept writes", () => {
+    ui.copy = async (text) => {
+      receipt.textContent =
+        text === "TEST_A"
+          ? "Raw A"
+          : text === "Bearer TEST_A"
+            ? "Bearer A"
+            : text === "Bearer TEST_B"
+              ? "Bearer B"
+              : "Unexpected";
+    };
+  }),
+  btn("Defer write", () => {
+    ui.copy = () =>
+      new Promise<void>((resolve) => {
+        resolveWrite = resolve;
+      });
+  }),
+  btn("Complete write", () => resolveWrite?.()),
   btn("Clear session", () => {
     tokens.clear();
     ui.refresh();

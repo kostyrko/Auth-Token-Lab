@@ -2,6 +2,7 @@ export const tokenLimit = 16 * 1024;
 export type InputError =
   "EMPTY_TOKEN" | "TOKEN_TOO_LONG" | "INVALID_CHARACTERS" | "MULTIPLE_PREFIXES";
 export type Accepted = { id: string } | { error: InputError };
+export type CopyFormat = "raw" | "bearer";
 
 function normalize(raw: string): { value: string } | { error: InputError } {
   if (raw.length > tokenLimit || new TextEncoder().encode(raw).length > tokenLimit) {
@@ -28,6 +29,25 @@ export class EphemeralValues {
     const id = ordinal <= 26 ? String.fromCharCode(64 + ordinal) : `T${ordinal}`;
     this.#values.set(id, item.value);
     return { id };
+  }
+
+  revealForView(id: string) {
+    return this.#values.get(id);
+  }
+
+  async copyAs(
+    id: string,
+    format: CopyFormat,
+    write: (text: string) => Promise<void>,
+  ): Promise<boolean> {
+    const value = this.#values.get(id);
+    if (value === undefined) return false;
+    try {
+      await write(format === "bearer" ? `Bearer ${value}` : value);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   drop(id: string) {
