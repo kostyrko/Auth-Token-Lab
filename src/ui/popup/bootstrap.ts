@@ -1,4 +1,5 @@
 import { version } from "../../../package.json";
+import { createSimulator } from "./simulator";
 import { btn, el, type Panel, type UI, type View } from "./ui";
 
 function find<T extends HTMLElement = HTMLElement>(selector: string) {
@@ -12,7 +13,8 @@ const mode = find("#mode");
 const notice = find("#notice");
 const dialog = find<HTMLDialogElement>("dialog");
 const theme = window.matchMedia("(prefers-color-scheme: dark)");
-const panels: Partial<Record<View, Panel>> = {};
+const simulator = createSimulator();
+const panels: Partial<Record<View, Panel>> = { Simulator: simulator };
 let view: View = "Tokens";
 let serial = 1;
 let confirmAction: (() => void) | undefined;
@@ -54,7 +56,10 @@ const ui: UI = {
     ui.revision++;
   },
   switchMode,
-  simulate: () => {},
+  simulate: (seed) => {
+    simulator.seed(seed);
+    go("Simulator");
+  },
   checkContext: async () => true,
   copy: (text) => navigator.clipboard.writeText(text),
   meta: () => ({ services: ui.services, epoch: ui.epoch, summaries: [], cookiePresent: ui.demo }),
@@ -164,7 +169,16 @@ find("#settings").onclick = () => go("Settings");
 find("#clear").onclick = () => confirmChoice("Clear session?", () => reset(false));
 find("#version").textContent = `v${version}`;
 theme.addEventListener("change", syncTheme);
-window.addEventListener("pagehide", endSession);
+let interval: number;
+window.addEventListener("pageshow", () => {
+  interval = window.setInterval(() => {
+    for (const panel of Object.values(panels)) panel.tick?.();
+  }, 1000);
+});
+window.addEventListener("pagehide", () => {
+  window.clearInterval(interval);
+  endSession();
+});
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) reset(false);
 });

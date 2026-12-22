@@ -1,0 +1,301 @@
+import { projectReport, type Report, type TimeInput, timeOutcomes } from "../../contracts/report";
+import { fixtureExpectation, maxOffset, relativeClock } from "../../domain/simulation";
+import { btn, el, type Panel, type SimulationSeed, type UI } from "./ui";
+import "./simulator.css";
+
+function field(label: string, node: HTMLElement) {
+  const box = el("label", "", "field");
+  box.append(el("span", label), node);
+  return box;
+}
+
+function choice(
+  name: string,
+  choices: [string, string][],
+  current: string,
+  changed: (value: string) => void,
+) {
+  const select = el("select");
+  for (const [value, label] of choices) select.add(new Option(label, value));
+  select.value = current;
+  select.addEventListener("change", () => changed(select.value));
+  return field(name, select);
+}
+
+function fixture(missing = false): TimeInput {
+  return { nbfSec: 5, expSec: missing ? null : 60, atSec: 0 };
+}
+
+type Simulator = Panel & { seed: (seed: SimulationSeed) => void; latest: () => Report | null };
+export function createSimulator(): Simulator {
+  let clock = "fixture";
+  let input = fixture();
+  let targetCount = 2;
+  let source = "Synthetic clock";
+  let original: { exp?: number } | null = null;
+  let live: HTMLElement | null = null;
+  let expectation = "fixture";
+  let attempt = 0;
+  let report: Report | null = null;
+  let preview = false;
+  let blocked = false;
+
+  function tick() {
+    if (!live || !original) return;
+    const expires = original.exp;
+    const seconds =
+      expires === undefined ? null : Math.max(0, Math.round(expires * 1000) - Date.now()) / 1000;
+    const remaining =
+      seconds === null
+        ? "Expiry unknown"
+        : seconds === 0
+          ? "Expired"
+          : seconds < 1
+            ? "<1 s left"
+            : `${Math.floor(seconds)} s left`;
+    live.textContent = `Original token · ${remaining}`;
+  }
+  function reset(clockId: string) {
+    clock = clockId;
+    input = fixture(clock === "missing");
+    targetCount = 2;
+    source = "Synthetic clock";
+    blocked = false;
+    original = null;
+    live = null;
+    expectation = clock === "fixture" ? "fixture" : "";
+    report = null;
+    preview = false;
+  }
+  function seed(data: SimulationSeed) {
+    reset("session");
+    const value = relativeClock(data, Date.now() / 1000);
+    targetCount = data.targets.length;
+    if (!value.ok || !targetCount || targetCount > 20) {
+      blocked = true;
+      source = "Choose a preset. This session has no supported time window.";
+      return;
+    }
+    input = value.input;
+    source = `T0 from ${value.basis} · ${new Date(value.start * 1000).toISOString()}`;
+    if (data.tokenId) {
+      original = {};
+      if (data.exp !== undefined) original.exp = data.exp;
+    }
+  }
+
+  function run(ui: UI) {
+    const expected = expectation === "fixture" ? fixtureExpectation(input) : expectation || null;
+    const result = projectReport(
+      {
+        version: 1,
+        kind: "TIME",
+        targets: Array.from({ length: targetCount }, (_, i) => i + 1),
+        input,
+        expected,
+        expectedSource: expected === null ? "NONE" : expectation === "fixture" ? "FIXTURE" : "USER",
+      },
+      attempt + 1,
+    );
+    report = null;
+    ui.changed();
+    if (!result.ok) {
+      ui.refresh();
+      ui.notify(
+        attempt === 10000
+          ? "Attempt limit reached. Clear session."
+          : result.code === "INVALID_WINDOW"
+            ? "Invalid time window"
+            : result.code,
+      );
+      return;
+    }
+    const next = result.value;
+    if (!ui.room(next.events.length + 2)) {
+      ui.refresh();
+      ui.notify("History full");
+      return;
+    }
+    attempt = next.attempt;
+    report = next;
+    for (const event of [...next.events, next.outcome, next.verdict])
+      ui.audit(event, "Simulation", attempt);
+    ui.refresh();
+  }
+
+  function render(root: HTMLElement, ui: UI) {
+    const body = el("div", "", "stack simulation");
+    const card = el("section", "", "stack card");
+    const controls = el("div", "", "sim-fields");
+    const sessions = ui.meta().summaries;
+    const options: [string, string][] = [
+      ["fixture", "60 seconds"],
+      ["missing", "No expiration"],
+      ["custom", "Custom window"],
+    ];
+    for (const [index, session] of sessions.entries())
+      options.push([`session-${index}`, `Token ${index + 1} · ${session.kind}`]);
+    if (clock === "session")
+      options.push(["session", blocked ? "Choose a preset" : "Copied window"]);
+
+    controls.append(
+      choice("Clock", options, clock, (next) => {
+        const session = sessions.find((_, index) => next === `session-${index}`);
+        if (session) {
+          const data: SimulationSeed = {
+            tokenId: session.id,
+            targets: session.services.map((_, i) => i + 1),
+          };
+          for (const key of ["iat", "nbf", "exp"] as const)
+            if (session[key] !== undefined) data[key] = session[key];
+          seed(data);
+        } else reset(next);
+        ui.changed();
+        ui.refresh();
+      }),
+    );
+    card.append(controls);
+    body.append(card);
+    root.append(body);
+    live = null;
+    if (blocked) {
+      card.append(el("p", source, "warning"));
+      return;
+    }
+    const outcomes: [string, string][] = [
+      ["", "No expectation"],
+      ...timeOutcomes.map((item): [string, string] => [item, item]),
+    ];
+    if (clock === "fixture") outcomes.unshift(["fixture", "Fixture"]);
+    controls.append(
+      choice("Expected outcome", outcomes, expectation, (value) => {
+        expectation = value;
+        run(ui);
+      }),
+    );
+    card.append(
+      el("p", `${source} · ${targetCount} target${targetCount === 1 ? "" : "s"}`, "muted small"),
+    );
+    const result = el("section", "", "card stack");
+
+    function offset(name: string, key: keyof TimeInput) {
+      const node = el("input");
+      node.type = "number";
+      node.min = "0";
+      node.max = String(maxOffset);
+      node.step = "0.001";
+      node.placeholder = "Absent";
+      const current = input[key];
+      if (current !== null && Number.isFinite(current)) node.value = String(current);
+      node.addEventListener("input", () => {
+        const value =
+          node.value === "" && !node.validity.badInput && key !== "atSec"
+            ? null
+            : node.valueAsNumber;
+        if (key === "atSec") input.atSec = value ?? Number.NaN;
+        else input[key] = value;
+        report = null;
+        result.remove();
+        if (clock === "custom" && key !== "atSec") {
+          for (const row of card.querySelectorAll(".sim-steps")) row.remove();
+        }
+        ui.changed();
+      });
+      return field(name, node);
+    }
+    if (clock === "custom") {
+      const dates = el("div", "", "sim-fields");
+      dates.append(offset("nbf (s)", "nbfSec"), offset("exp (s)", "expSec"));
+      card.append(dates, el("p", "Leave a boundary blank to omit it.", "small muted"));
+    }
+    const actions = el("div", "", "sim-now");
+    actions.append(
+      offset("T+ seconds", "atSec"),
+      btn("Evaluate", () => run(ui), "primary"),
+      btn("Reset", () => move(0)),
+    );
+    card.append(actions);
+    function move(time: number) {
+      input.atSec = time;
+      run(ui);
+    }
+    function boundary(kind: "nbf" | "exp", time: number | null) {
+      if (time === null || !Number.isFinite(time)) {
+        card.append(el("p", kind === "nbf" ? "No declared start" : "No expiration", "muted small"));
+        return;
+      }
+      const row = el("div", "", "sim-steps");
+      for (const delta of [-1, 0, 1]) {
+        const next = (Math.round(time * 1000) + delta * 1000) / 1000;
+        const name = delta === 0 ? `At ${kind}` : `${kind} ${delta < 0 ? "−" : "+"} 1s`;
+        const step = btn(name, () => move(next));
+        step.disabled = next < 0 || next > maxOffset;
+        step.title = `T+${next} s`;
+        step.setAttribute("aria-pressed", String(next === input.atSec));
+        row.append(step);
+      }
+      card.append(row);
+    }
+    if (clock !== "custom") {
+      const label = (n: number | null) => (n === null ? "—" : `${n} s`);
+      card.append(el("p", `nbf ${label(input.nbfSec)} · exp ${label(input.expSec)}`, "small"));
+    }
+    if (clock !== "custom" || report) {
+      boundary("nbf", input.nbfSec);
+      boundary("exp", input.expSec);
+    }
+    if (original) {
+      live = el("p", "", "small muted");
+      card.append(live);
+      tick();
+    }
+    card.append(el("p", "Server response not observed", "muted small"));
+    if (report) {
+      const line = el("div", "", "row");
+      const outcome = el("strong", report.outcome, "sim-outcome");
+      outcome.dataset.testid = "simulation-outcome";
+      const verdict = el(
+        "span",
+        report.verdict,
+        `badge ${report.verdict === "FAIL" ? "danger" : report.verdict === "PASS" ? "good" : ""}`,
+      );
+      verdict.dataset.testid = "simulation-verdict";
+      line.append(outcome, verdict);
+      result.append(el("span", `Simulation · Attempt ${report.attempt}`, "small muted"), line);
+      const { expected, expectedSource } = report.scenario;
+      result.append(
+        el(
+          "p",
+          expected ? `Expected ${expected} · ${expectedSource}` : "No expected outcome",
+          "small muted",
+        ),
+      );
+      const toggle = btn(preview ? "Hide JSON" : "Preview JSON", () => {
+        preview = !preview;
+        ui.refresh();
+      });
+      toggle.setAttribute("aria-expanded", String(preview));
+      result.append(toggle);
+      if (preview) {
+        const json = el("pre", JSON.stringify(report, null, 2));
+        json.dataset.testid = "simulation-json";
+        result.append(json);
+      }
+      body.append(result);
+    }
+  }
+  return {
+    render,
+    seed,
+    tick,
+    latest: () => (report ? structuredClone(report) : null),
+    clear() {
+      reset("fixture");
+      attempt = 0;
+    },
+    leave() {
+      preview = false;
+      live = null;
+    },
+  };
+}
