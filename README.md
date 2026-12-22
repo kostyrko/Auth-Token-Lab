@@ -1,98 +1,107 @@
 # Auth Token Lab
 
-Auth Token Lab 0.1.0 is a local Chrome Manifest V3 extension. The first build
-(ATL-001) displays the project name, the package version and **No test sessions**.
-It follows the system light or dark theme.
+A local Chrome extension for QA. Find possible APIs on the current tab,
+assign your own test samples and reproduce expiry or HTTP scenarios.
+No account, cloud service or AI provider is required.
 
-The extension requests no permissions or host access. It has no background
-worker, content scripts, storage, analytics or remote dependencies. Its
-[content security policy](public/manifest.json) limits scripts, styles and images
-to the package and blocks network connections. This build does not inspect tabs,
-handle tokens or cookies, inject code or simulate sessions.
+**Use a dedicated test profile and synthetic samples.** Only inspect
+applications you have permission to test. Closing the popup ends the
+session. Copies may remain in your system clipboard and its history.
 
-## Build from a clean checkout
+**Local evaluation only.** The [regression report](docs/qa/ATL-024.md) lists the remaining native checks. Release approval is pending the two-person pilot.
 
-Use Node.js 26.14.0 (see `.nvmrc`) and npm 11.21.3. Run these commands from the
-repository root. The initial download of dependencies and Playwright's Chromium
-requires internet access unless both are already cached.
+## Install the unpacked MVP
 
-```sh
-npm ci
-npx playwright install chromium
-npm run check
-npm run build
-```
+1. From a clean checkout use Node.js 26.14.0 (see `.nvmrc`) and
+   npm 11.21.3. Run `npm ci`, `npm run check` and `npm run build`.
+   The first dependency download needs network access unless cached.
+2. In your test profile open `chrome://extensions/`, enable **Developer
+   mode**, click **Load unpacked** and select `dist/` containing
+   `manifest.json`. Pin **Auth Token Lab** to the toolbar.
+3. Check [the manifest](public/manifest.json) and the extension's
+   details. The MVP uses `activeTab` for temporary access after your
+   click and `scripting` to read resource timing metadata in the main
+   frame's isolated world. It requests no permanent host access,
+   cookie access or clipboard permissions. No background worker runs.
+4. After rebuilding, click **Reload** on the extension card. The
+   installed package runs locally without a development server.
 
-`npm run check` runs strict TypeScript checks and Biome. Vite builds `dist/`
-with relative asset paths. The build compares the packaged manifest with the
-source manifest and verifies that the referenced popup and icons are local,
-nonempty files. The browser only needs `dist/`. No development server is needed.
+## Try Demo first
 
-## Run the tests
+Open the toolbar popup and choose **Demo**. Confirm with **Continue**
+if prompted. Under **Tokens**, Web and Management share sample A.
+Reports uses B. **Storage** shows synthetic Cookies, Local and Session
+metadata. The extension cannot read the site's stored values.
 
-After installing Chromium, `npm test` runs the checks, builds the extension
-and runs all four test suites. Build first for individual package, popup and
-extension checks. The local fixture suite runs independently of `dist/`.
+In **Simulator**, use the **60 seconds** clock. Compare **exp − 1s**
+with **At exp**. The first instant is inside the window and the second
+is expired. The simulation leaves live countdowns untouched. For HTTP,
+choose a preset and **Run sequence**. A 401 alone cannot prove expiry.
+A 403 alone leaves the cause unknown.
 
-| Command                              | Coverage                                                                                                                                    |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run test:unit`                  | Vitest checks the manifest, permission set and CSP. A copy with a missing popup must fail validation. The original package must still pass. |
-| `npm run test:ui`                    | Playwright renders the built HTML from a temporary loopback server at 440 and 320 px in light and dark modes.                               |
-| `npm run test:fixtures`              | Compares local applications A and B against a handwritten map and checks pilot, navigation, redirect and buffer cases.                      |
-| `npm run test:extension`             | Playwright loads the unpacked build in a new temporary Chromium profile in headless mode.                                                   |
-| `npm run test:extension -- --headed` | Runs the same extension test with a visible browser window.                                                                                 |
+Choose **Export**, review the expectation and computed outcome in the
+JSON or prompt preview, then explicitly copy the selected format. An
+edit or a 60-second timeout requires a fresh preview. No request goes
+to an API or AI service. A simulation result describes the local rule.
+Server behavior requires separate evidence.
 
-The [extension test](tests/extension/popup.spec.ts) gets the installed ID from
-`chrome://extensions/` and switches the browser context offline. It opens the
-manifest's popup URL in a tab and checks the rendered view, errors and resource
-requests. It then calls `chrome.action.openPopup()` from that tab and checks
-the actual popup width and empty state. This catches layout errors that a
-fixed-size tab can hide. The test uses the same manifest as the unpacked build,
-without extra permissions or a service worker. It closes the profile afterwards.
+## Check a QA page
 
-The toolbar click and dismissal behavior have a separate manual check below.
-See [Playwright's extension guide](https://playwright.dev/docs/chrome-extensions)
-for the browser and persistent profile setup.
+1. Exercise the app on an HTTP(S) page. Open the flask icon in
+   **Current tab** mode. **Refresh APIs** rereads the available timeline.
+   Candidate names come from path rules. They cannot identify which
+   credential a service used. Frames, cleared entries and earlier
+   traffic may be missing. Restricted pages can deny access. Use
+   **Add service alias** for a missing target.
+2. Under **Tokens**, choose **Add token**, select one or more services,
+   enter one synthetic sample and click **Assign**. Repeat for a
+   different API. Review **Used by** before changing a shared mapping.
+   The extension never captures authorization headers or signs you in.
+3. Open a card. **Reveal** briefly shows a manual sample. **Copy token**
+   gives the value alone for a local Swagger-style field that adds its
+   own prefix. **Copy with Bearer** includes one prefix. Check the target
+   and format before pasting. If a copy is blocked, the clipboard may
+   still hold an older entry. Never paste it as a fallback.
+4. **Time claims** shows unverified dates when available. Declared
+   lifetime is `exp − iat`. The countdown measures time left until
+   `exp`. Missing dates and opaque samples limit the calculation. Set
+   the expected lifetime, alert threshold and theme in **Settings**.
+   Alerts apply while the popup is open. Signature validity and backend
+   acceptance remain unknown.
 
-## Run the local QA applications
+## End a session or remove the build
 
-Run `npm run fixtures` from the repository root after `npm ci`. Open the
-printed **Fixture A** or **Fixture B** link in a clean browser profile.
-Each run binds local ports on `127.0.0.1`. Stop the servers with Ctrl+C.
+Use **Pause** and **Resume** to interrupt work. **History** lists local
+attempts. **Clear history** removes this record. Use **Stop** to end
+access or **Clear session** to discard your work. Manual samples,
+mappings, previews, history and settings live only in popup memory.
+Opening the popup again can rediscover services without restoring any
+assigned samples.
 
-- **A** runs five steps in sequence. When **Ready after A5** appears, click
-  **Schedule A6 in 15s** before opening the popup. The page makes one more
-  request while the popup stays open.
-- **B** runs ten steps across two ports. Nine resource entries belong to
-  the main document and one belongs to an iframe.
+An isolated mapping of service IDs contains no tokens. It may remain in
+the document for up to five minutes after the last read. **Stop**
+invalidates it. Closing the popup ends further reads. Neither action
+erases clipboard history. Clear the test clipboard and destination field
+separately.
 
-These pages generate synthetic traffic for later detection tests. The
-extension still displays **No test sessions**. The servers and expected
-results are excluded from the extension. See the [fixture map and QA evidence](docs/qa/ATL-002.md)
-for expected groups, timing signals and additional scenarios.
+To roll back, disable the extension in `chrome://extensions/`, choose
+**Remove** and confirm. Verify the toolbar icon and extension card are
+gone. Turn off Developer mode if you enabled it only for this check.
+Return to the manual workflow.
 
-## Load and check the extension in Chrome
+## Local checks
 
-1. Open a dedicated Chrome test profile. Keep it separate from personal or work profiles.
-2. Visit `chrome://extensions/` and enable **Developer mode** in that profile.
-3. Click **Load unpacked** and select the generated `dist/` directory containing
-   `manifest.json`. Confirm that **Auth Token Lab** is enabled at version **0.1.0**.
-4. Open **Details**. Verify there are no special permissions or additional site
-   access. Turn on **Pin to toolbar**.
-5. With the test browser offline and no development server running, open a blank
-   tab and click the flask icon. Verify **Auth Token Lab**, **v0.1.0** and
-   **No test sessions**. The header should fit on one line at the default zoom.
-6. Click the page outside the popup. It should close. Click the icon again and
-   verify that the empty state is unchanged.
-7. Check the extension card for errors. Record the browser version and the
-   actual toolbar result separately from the automated test results.
-
-After editing the source, run `npm run build` and click **Reload** on the
-extension card. Reopen the popup to see the new build.
-
-To remove the test build, go to `chrome://extensions/` in that same profile,
-find **Auth Token Lab**, click **Remove** and confirm. Verify the card and
-toolbar icon disappear. Turn off Developer mode if you enabled it only for this check.
+- `npm run fixtures` starts two loopback applications. Open **Fixture A**
+  or **Fixture B** from the printed links. Wait for readiness before
+  clicking the toolbar icon. For A, click **Schedule A6 in 15s** before
+  opening the popup, wait for the next step, then **Refresh APIs**.
+  See the [fixture map](docs/qa/ATL-002.md). Press Ctrl+C to stop.
+- Install Chromium once with `npx playwright install chromium`. Run
+  `npm test` for the build and unit, UI, fixture and extension suites.
+  Run `node scripts/check-time-mutation.ts` for the expiry regression
+  check in a disposable copy.
+- Check the [pilot scorecard](docs/pilot.md) for native toolbar tasks,
+  independent reproduction and the release decision criteria.
 
 ## Icons
 
