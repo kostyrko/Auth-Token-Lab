@@ -1,6 +1,7 @@
 import { version } from "../../../package.json";
 import { createServices } from "./services";
 import { createSimulator } from "./simulator";
+import { createTokens } from "./tokens";
 import { btn, el, type Panel, type UI, type View } from "./ui";
 
 function find<T extends HTMLElement = HTMLElement>(selector: string) {
@@ -14,6 +15,7 @@ const mode = find("#mode");
 const notice = find("#notice");
 const dialog = find<HTMLDialogElement>("dialog");
 const theme = window.matchMedia("(prefers-color-scheme: dark)");
+const tokens = createTokens();
 const simulator = createSimulator();
 const panels: Partial<Record<View, Panel>> = { Simulator: simulator };
 let view: View = "Tokens";
@@ -63,7 +65,12 @@ const ui: UI = {
   },
   checkContext: async () => services.verify(),
   copy: (text) => navigator.clipboard.writeText(text),
-  meta: () => ({ services: ui.services, epoch: ui.epoch, summaries: [], cookiePresent: ui.demo }),
+  meta: () => ({
+    services: ui.services,
+    epoch: ui.epoch,
+    summaries: tokens.summaries(),
+    cookiePresent: ui.demo,
+  }),
   applyDemo: () => {},
   audit: () => true,
   room: () => true,
@@ -78,10 +85,11 @@ const services = createServices(
     endSession();
     go("Tokens");
   },
-  () => {},
+  tokens.prune,
 );
 function endSession() {
   services.clear();
+  tokens.clear();
   if (dialog.open) dialog.close();
   panels[view]?.leave?.();
   for (const panel of Object.values(panels)) panel.clear();
@@ -111,6 +119,7 @@ function switchMode() {
   confirmChoice("Switching modes clears this session.", () => reset(!ui.demo));
 }
 function go(next: View) {
+  tokens.leave?.();
   panels[view]?.leave?.();
   view = next;
   notify("");
@@ -154,8 +163,12 @@ function render() {
   }
   main.replaceChildren();
   if (view === "Settings") settings();
-  else if (view === "Tokens") services.render(main);
-  else panels[view]?.render(main, ui);
+  else if (view === "Tokens") {
+    const editor = el("div", "", "stack");
+    main.append(editor);
+    tokens.render(editor, ui);
+    services.render(main);
+  } else panels[view]?.render(main, ui);
 }
 mode.onclick = switchMode;
 find("#settings").onclick = () => go("Settings");
@@ -165,6 +178,7 @@ theme.addEventListener("change", syncTheme);
 let interval: number;
 window.addEventListener("pageshow", () => {
   interval = window.setInterval(() => {
+    tokens.tick?.();
     for (const panel of Object.values(panels)) panel.tick?.();
   }, 1000);
 });

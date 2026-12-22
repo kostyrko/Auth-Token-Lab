@@ -216,6 +216,14 @@ export function createServices(
       details.append(el("span", label, "small"));
       if (!ui.demo) details.append(btn("Rename", () => edit(details, service), "quiet"));
       row.append(top, details);
+      if (!assigned) {
+        const assign = btn("Assign test token", () => {
+          ui.selected = service.id;
+          ui.refresh();
+        });
+        assign.disabled = pending || paused;
+        row.append(assign);
+      }
       card.append(row);
     }
     if (!ui.demo) {
