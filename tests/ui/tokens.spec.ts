@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { build } from "vite";
 
 let code: string;
@@ -62,4 +62,53 @@ test("requires explicit services and keeps an accepted value out of HTML", async
   expect(await page.evaluate(() => document.body.outerHTML.includes("TEST_A"))).toBe(false);
   await page.getByRole("button", { name: "Clear session" }).click();
   await expect(page.getByText("Web API + Management API", { exact: true })).toHaveCount(0);
+});
+
+function button(page: Page, name: string) {
+  return page.getByRole("button", { name, exact: true });
+}
+
+function card(page: Page, id: string) {
+  return page.getByRole("region", { name: `Session ${id}`, exact: true });
+}
+
+async function changeManagement(page: Page, id = "A") {
+  await card(page, id)
+    .getByText(/Used by/)
+    .click();
+  await button(page, "Change Management API").click();
+}
+
+test("single and shared assignments require a review and reject a stale revision", async ({
+  page,
+}) => {
+  await button(page, "Demo").click();
+  await expect(page.getByRole("region")).toHaveCount(2);
+  await changeManagement(page);
+  await expect(page.getByRole("checkbox", { name: /Management/ })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /Web/ })).not.toBeChecked();
+  await button(page, "All services using A").click();
+  await expect(page.getByRole("checkbox", { name: /Web/ })).toBeChecked();
+  await button(page, "Cancel").click();
+  await expect(card(page, "A")).toContainText("Web API + Management API");
+  await changeManagement(page);
+  await page.getByLabel("Test token", { exact: true }).fill("TEST_C");
+  await button(page, "Replace assignment").click();
+  await expect(page.getByRole("region")).toHaveCount(3);
+  await expect(card(page, "A")).toContainText("Web API");
+  await expect(card(page, "A")).not.toContainText("Management API");
+  await expect(card(page, "B")).toContainText("Reports API");
+  await expect(card(page, "C")).toContainText("Management API");
+  await changeManagement(page, "C");
+  await page.getByLabel("Use existing session").selectOption("A");
+  await button(page, "Replace assignment").click();
+  await expect(page.getByRole("region")).toHaveCount(2);
+  await expect(card(page, "A")).toContainText("Web API + Management API");
+  await changeManagement(page);
+  await button(page, "All services using A").click();
+  await page.getByLabel("Test token", { exact: true }).fill("TEST_D");
+  await button(page, "Invalidate assignment").click();
+  await button(page, "Replace assignment").click();
+  await expect(page.getByRole("status")).toHaveText("Reassign required");
+  await expect(card(page, "A")).toContainText("Web API + Management API");
 });

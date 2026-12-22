@@ -4,35 +4,42 @@ import { btn, type DemoChange, el, type Panel, type Summary } from "./ui";
 
 export type TokenPanel = Panel & {
   summaries: () => Summary[];
+  prepareDemo: () => void;
   prune: (ids: string[]) => void;
   applyDemo: (change: DemoChange) => void;
 };
 
 export function createTokens(): TokenPanel {
-  const sessions = new TestSessions();
+  let sessions = new TestSessions();
+  let seeded = false;
   let closeEditor: (() => void) | undefined;
+
   function leave() {
     closeEditor?.();
     closeEditor = undefined;
   }
+
+  function prepareDemo() {
+    if (seeded) return;
+    seeded = true;
+    sessions.create("TEST_A", ["web", "management"], "Demo");
+    sessions.create("TEST_B", ["reports"], "Demo");
+  }
+
   return {
+    prepareDemo,
     render(root, ui) {
       leave();
+      if (ui.demo) prepareDemo();
       const selected = ui.selected;
       ui.selected = null;
       function edit(target: string | null) {
         leave();
         root.replaceChildren();
-        closeEditor = tokenEditor(
-          root,
-          ui,
-          target,
-          (raw, ids) => sessions.create(raw, ids),
-          () => {
-            leave();
-            ui.refresh();
-          },
-        );
+        closeEditor = tokenEditor(root, ui, target, sessions, () => {
+          leave();
+          ui.refresh();
+        });
       }
       const add = btn("Add token", () => edit(null), "primary");
       add.disabled = !ui.services.length;
@@ -41,12 +48,32 @@ export function createTokens(): TokenPanel {
         root.append(el("p", "Add a service alias before assigning a test token.", "small muted"));
       for (const session of sessions.list()) {
         const card = el("section", "", "card stack");
-        const names = ui.services.filter((s) => session.services.includes(s.id)).map((s) => s.name);
+        const services = ui.services.filter((s) => session.services.includes(s.id));
+        const title = `Session ${session.id}`;
+        card.setAttribute("aria-label", title);
         card.append(
-          el("h3", `Session ${session.id}`),
-          el("p", names.join(" + ")),
+          el("h3", title),
+          el("p", services.map((s) => s.name).join(" + ")),
           el("span", "••••••••"),
         );
+        const links = el("details");
+        links.append(
+          el("summary", session.services.length > 1 ? `Used by · Shared ${session.id}` : "Used by"),
+        );
+        for (const service of services) {
+          const actions = el("div", "", "actions");
+          actions.append(
+            btn(`Change ${service.name}`, () => edit(service.id)),
+            btn(`Detach ${service.name}`, () => {
+              sessions.detach(session.id, [service.id]);
+              ui.changed();
+              ui.audit("REMOVED", session.source);
+              ui.refresh();
+            }),
+          );
+          links.append(actions);
+        }
+        card.append(links);
         root.append(card);
       }
       if (selected && ui.services.some((s) => s.id === selected)) edit(selected);
@@ -59,6 +86,8 @@ export function createTokens(): TokenPanel {
     clear() {
       leave();
       sessions.clear();
+      sessions = new TestSessions();
+      seeded = false;
     },
     prune(ids) {
       leave();

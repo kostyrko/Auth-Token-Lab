@@ -1,25 +1,61 @@
-import type { Assignment } from "../../application/test-sessions";
+import type { TestSessions } from "../../application/test-sessions";
 import { btn, el, type UI } from "./ui";
 
 export function tokenEditor(
   root: HTMLElement,
   ui: UI,
   selected: string | null,
-  save: (raw: string, ids: string[]) => Assignment,
+  sessions: TestSessions,
   done: (id: string | null) => void,
 ) {
   const panel = el("section", "", "card stack");
   const targets = el("fieldset", "", "stack");
+  const current = sessions.list();
   targets.append(el("legend", "Assign to"));
   const choices = ui.services.map((service) => {
     const row = el("label", "", "row");
     const box = el("input");
     box.type = "checkbox";
     box.checked = service.id === selected;
+    const owner = current.find((item) => item.services.includes(service.id));
     row.append(box, el("span", service.name));
+    if (owner) row.append(el("span", owner.id, "badge"));
     targets.append(row);
-    return { box, service };
+    return { box, service, owner };
   });
+  const checked = () => choices.filter(({ box }) => box.checked);
+  const title = el("h3", "Add test token");
+  const info = el(
+    "p",
+    "Use synthetic test data only. This popup keeps it in memory until you clear it or close the popup.",
+    "small muted",
+  );
+  panel.append(title, info);
+  const initial = choices.find(({ service }) => service.id === selected);
+  const original = initial?.owner;
+  if (initial && original && original.services.length > 1) {
+    const scope = el("div", "", "actions");
+    const setScope = (all: boolean) => {
+      if (targets.disabled) return;
+      for (const { box, service, owner } of choices)
+        box.checked = all ? owner === original : service.id === selected;
+      review();
+    };
+    scope.append(
+      btn(`Only ${initial.service.name}`, () => setScope(false)),
+      btn(`All services using ${original.id}`, () => setScope(true)),
+    );
+    panel.append(scope);
+  }
+  panel.append(targets);
+  const existing = el("select");
+  existing.add(new Option("New test token", ""));
+  for (const item of current) existing.add(new Option(`Session ${item.id}`, item.id));
+  if (current.length) {
+    const picker = el("label", "Use existing session", "field");
+    picker.append(existing);
+    panel.append(picker);
+  }
 
   const label = el("label", "Test token", "field");
   const input = el("input");
@@ -33,10 +69,10 @@ export function tokenEditor(
   errors.setAttribute("role", "alert");
   const fail = (code: string) => {
     input.value = "";
-    input.readOnly = false;
     errors.textContent = code;
     ui.audit("INVALID_TOKEN", "Manual");
-    input.focus();
+    if (existing.value) existing.focus();
+    else input.focus();
   };
   // Password controls normally remove line breaks. Reject them before sanitization.
   input.addEventListener("paste", (event) => {
@@ -58,20 +94,20 @@ export function tokenEditor(
     async () => {
       if (!active || submit.disabled) return;
       if (!ui.room(1)) return fail("History full");
-      const targets = choices.filter(({ box }) => box.checked).map(({ service }) => service);
-      if (!targets.length) return fail("SELECT_SERVICE");
+      const ids = checked().map(({ service }) => service.id);
+      if (!ids.length) return fail("SELECT_SERVICE");
       const revision = ui.revision;
       const epoch = ui.epoch;
       submit.disabled = true;
       input.readOnly = true;
-      for (const { box } of choices) box.disabled = true;
-      const current = await ui.checkContext().catch(() => false);
+      targets.disabled = existing.disabled = true;
+      const valid = await ui.checkContext().catch(() => false);
       if (!active) return;
       if (
-        !current ||
+        !valid ||
         epoch !== ui.epoch ||
         revision !== ui.revision ||
-        targets.some((target) => !ui.services.some((service) => service.id === target.id))
+        ids.some((id) => !ui.services.some((service) => service.id === id))
       ) {
         input.value = "";
         ui.audit("STALE_ASSIGNMENT", "Manual");
@@ -81,12 +117,11 @@ export function tokenEditor(
       }
       submit.disabled = false;
       input.readOnly = false;
-      for (const { box } of choices) box.disabled = false;
+      targets.disabled = existing.disabled = false;
       if (!ui.room(1)) return fail("History full");
-      const result = save(
-        input.value,
-        targets.map((target) => target.id),
-      );
+      const result = existing.value
+        ? sessions.assign(existing.value, ids)
+        : sessions.create(input.value, ids);
       input.value = "";
       if ("error" in result) return fail(result.error);
       ui.changed();
@@ -95,6 +130,29 @@ export function tokenEditor(
     },
     "primary",
   );
+  const summary = el("p", "", "small muted");
+  summary.setAttribute("aria-live", "polite");
+  const sample = btn("Paste sample", () => {
+    if (!input.readOnly) input.value = "TEST_A";
+  });
+  function review() {
+    const next = existing.value;
+    const chosen = checked();
+    const replacing = chosen.some(({ owner }) => owner && owner.id !== next);
+    submit.textContent = replacing ? "Replace assignment" : "Assign";
+    summary.textContent = chosen
+      .map(
+        ({ service, owner }) => `${service.name} · ${owner?.id ?? "Unassigned"} → ${next || "New"}`,
+      )
+      .join(" / ");
+    label.hidden = sample.hidden = !!next;
+  }
+  targets.addEventListener("change", review);
+  existing.addEventListener("change", () => {
+    input.value = "";
+    review();
+  });
+  review();
   const actions = el("div", "", "actions");
   actions.append(submit, btn("Cancel", cancel));
   panel.addEventListener("keydown", (event) => {
@@ -104,23 +162,9 @@ export function tokenEditor(
     }
     if (event.key === "Enter" && event.target === input) submit.click();
   });
-  panel.append(
-    el("h3", "Add test token"),
-    el(
-      "p",
-      "Use synthetic test data only. This popup keeps it in memory until you clear it or close the popup.",
-      "small muted",
-    ),
-    targets,
-    label,
-  );
-  if (ui.demo)
-    panel.append(
-      btn("Paste sample", () => {
-        if (!input.readOnly) input.value = "TEST_A";
-      }),
-    );
-  panel.append(errors, actions);
+  panel.append(label);
+  if (ui.demo) panel.append(sample);
+  panel.append(summary, errors, actions);
   root.append(panel);
   input.focus();
   return () => {

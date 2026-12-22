@@ -52,5 +52,16 @@ document.body.append(
     tokens.clear();
     ui.refresh();
   }),
+  btn("Demo", () => {
+    tokens.clear();
+    ui.demo = true;
+    ui.refresh();
+  }),
+  btn("Invalidate assignment", () => {
+    ui.checkContext = async () => {
+      ui.revision++;
+      return true;
+    };
+  }),
 );
 ui.refresh();

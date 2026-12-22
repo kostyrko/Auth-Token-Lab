@@ -1,7 +1,7 @@
 import { type Accepted, EphemeralValues } from "../platform/browser/ephemeral-values";
 
 export type Session = { id: string; services: string[]; source: "Manual" | "Demo" };
-export type Assignment = Accepted | { error: "SELECT_SERVICE" | "ALREADY_ASSIGNED" };
+export type Assignment = Accepted | { error: "SELECT_SERVICE" | "UNKNOWN_SESSION" };
 
 export class TestSessions {
   #values = new EphemeralValues();
@@ -14,25 +14,42 @@ export class TestSessions {
     }));
   }
 
-  create(raw: string, services: string[]): Assignment {
-    const unique = [...new Set(services)];
-    if (!unique.length) return { error: "SELECT_SERVICE" };
-    if (this.list().some((item) => item.services.some((id) => unique.includes(id)))) {
-      return { error: "ALREADY_ASSIGNED" };
-    }
+  create(raw: string, services: string[], source: Session["source"] = "Manual"): Assignment {
+    if (!services.length) return { error: "SELECT_SERVICE" };
     const result = this.#values.put(raw);
     if ("error" in result) return result;
-    this.#sessions.set(result.id, { id: result.id, services: unique, source: "Manual" });
-    return result;
+    this.#sessions.set(result.id, { id: result.id, services: [], source });
+    return this.assign(result.id, services);
+  }
+
+  // Moves only the selected IDs, after validating the complete new session.
+  assign(id: string, services: string[]): Assignment {
+    const target = this.#sessions.get(id);
+    if (!target) return { error: "UNKNOWN_SESSION" };
+    if (!services.length) return { error: "SELECT_SERVICE" };
+    for (const session of this.#sessions.values()) {
+      if (session.id !== id) this.detach(session.id, services);
+    }
+    target.services = [...new Set([...target.services, ...services])];
+    return { id };
+  }
+
+  detach(id: string, services: string[]) {
+    const session = this.#sessions.get(id);
+    if (!session) return;
+    session.services = session.services.filter((service) => !services.includes(service));
+    if (!session.services.length) {
+      this.#values.drop(id);
+      this.#sessions.delete(id);
+    }
   }
 
   prune(allowedIds: string[]) {
-    for (const [id, session] of this.#sessions) {
-      session.services = session.services.filter((service) => allowedIds.includes(service));
-      if (!session.services.length) {
-        this.#values.drop(id);
-        this.#sessions.delete(id);
-      }
+    for (const { id, services } of this.#sessions.values()) {
+      this.detach(
+        id,
+        services.filter((service) => !allowedIds.includes(service)),
+      );
     }
   }
 
