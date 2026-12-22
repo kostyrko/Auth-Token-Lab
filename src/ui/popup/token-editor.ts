@@ -157,6 +157,7 @@ export function tokenEditor(
   actions.append(submit, btn("Cancel", cancel));
   panel.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
+      event.preventDefault();
       event.stopPropagation();
       cancel();
     }

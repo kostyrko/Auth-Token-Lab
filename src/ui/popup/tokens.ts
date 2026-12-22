@@ -71,16 +71,44 @@ export function createTokens(): TokenPanel {
           if (id) selectedToken = id;
           leave();
           ui.refresh();
+          if (!id) document.querySelector<HTMLButtonElement>(".session-toolbar .primary")?.focus();
         });
       }
       const add = btn("Add token", () => edit(null), "primary");
       add.disabled = !ui.services.length;
-      root.append(add);
-      if (!ui.services.length)
-        root.append(el("p", "Add a service alias before assigning a test token.", "small muted"));
       const current = sessions.list();
       if (!current.some((token) => token.id === selectedToken))
         selectedToken = current[0]?.id ?? null;
+      const toolbar = el("div", "", "session-toolbar actions");
+      if (ui.services.length) {
+        toolbar.append(
+          btn(`${ui.services.length} ${ui.services.length === 1 ? "API" : "APIs"}`, () => {
+            document.querySelector<HTMLElement>("#api-list")?.focus();
+          }),
+        );
+        if (current.length > 1) {
+          const picker = el("select");
+          picker.setAttribute("aria-label", "Active test session");
+          for (const session of current)
+            picker.add(
+              new Option(
+                `${current.length} tokens · ${session.id}`,
+                session.id,
+                false,
+                session.id === selectedToken,
+              ),
+            );
+          picker.onchange = () => {
+            selectedToken = picker.value;
+            ui.refresh();
+            document.querySelector<HTMLSelectElement>(".session-toolbar select")?.focus();
+          };
+          toolbar.append(picker);
+        } else toolbar.append(el("span", current.length ? "1 token" : "0 tokens", "muted"));
+      }
+      if (!ui.services.length) toolbar.append(el("span", "Start with an API below", "muted"));
+      toolbar.append(add);
+      root.append(toolbar);
       for (const session of current) {
         const card = el("section", "", "card stack token-card");
         const services = ui.services.filter((s) => session.services.includes(s.id));

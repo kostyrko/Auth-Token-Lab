@@ -210,6 +210,14 @@ function settings() {
       ui.alertLead = value ?? 0;
     }),
     el("p", "Preferences last until this popup closes.", "muted"),
+    el("h3", "Permissions"),
+    el("p", `API detection · ${services.state()}`),
+    el(
+      "p",
+      "activeTab and scripting allow a one-time check of resource metadata in the current document. Refresh APIs checks again. No headers, cookies or site storage are read.",
+      "small",
+    ),
+    btn("Back to tokens", () => go("Tokens")),
   );
   main.append(section);
 }
@@ -234,6 +242,14 @@ function render() {
     services.render(main);
   } else panels[view]?.render(main, ui);
 }
+document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || event.key !== "Escape" || dialog.open) return;
+  if (view === "Settings") {
+    event.preventDefault();
+    go("Tokens");
+    find("#settings").focus();
+  }
+});
 mode.onclick = switchMode;
 find("#settings").onclick = () => go("Settings");
 find("#clear").onclick = () => confirmChoice("Clear session?", () => reset(false));

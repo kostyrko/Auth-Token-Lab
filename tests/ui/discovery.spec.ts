@@ -15,6 +15,17 @@ async function install(page: Page, mode = "ok") {
         if (args[0]?.stop) return [];
         if (mode === "failed") throw Error("PRIVATE");
         reads++;
+        if (mode === "slow") await new Promise((resolve) => setTimeout(resolve, 2200));
+        if (mode === "reload") {
+          target.documentId = "new";
+          return [
+            {
+              frameId: 0,
+              documentId: "doc",
+              result: { epoch: "e".repeat(32), partial: false, groups: [] },
+            },
+          ];
+        }
         const groups = [
           { id: "1".repeat(32), ordinal: 1, count: reads === 1 ? 2 : 3, rule: "Web", version: "" },
           { id: "2".repeat(32), ordinal: 2, count: 1, rule: "Management", version: "" },
@@ -47,6 +58,25 @@ async function install(page: Page, mode = "ok") {
   }, mode);
   await page.reload();
 }
+
+test("QA-05 drops a replaced document and rejects any later assignment", async ({ app }) => {
+  await install(app, "reload");
+  await expect(app.getByText(/Document changed|Detection stopped/)).toBeVisible();
+  await expect(action(app, "Add token")).toBeDisabled();
+  await expect(action(app, "Refresh APIs")).toHaveCount(0);
+});
+test("QA-17 timeout, pause and terminal stop invalidate slow replies", async ({ app }) => {
+  await install(app, "slow");
+  await expect(app.getByText("Timeout", { exact: true })).toBeVisible();
+  await action(app, "Retry").click();
+  await action(app, "Pause").click();
+  await expect(action(app, "Resume")).toBeEnabled();
+  await action(app, "Resume").click();
+  await action(app, "Stop").click();
+  await app.waitForTimeout(2300);
+  await expect(app.locator(".api-item")).toHaveCount(0);
+  await expect(app.getByText(/Detection stopped/)).toBeVisible();
+});
 
 test("QA-18 preserves aliases by identity and clears them across epochs", async ({ app }) => {
   await install(app);

@@ -157,8 +157,10 @@ export function createServices(
       root.append(empty);
     }
     const card = el("section", "", "card stack");
+    card.id = "api-list";
+    card.tabIndex = -1;
     const header = el("div", "", "row");
-    const count = el("h2", `${ui.services.length} APIs`);
+    const count = el("h2", ui.services.length === 1 ? "1 API" : `${ui.services.length} APIs`);
     header.append(count);
     if (!ui.demo && !blocked) {
       const actions = el("div", "", "actions");
@@ -239,6 +241,18 @@ export function createServices(
     start,
     clear,
     render,
+    state: () =>
+      ui.demo
+        ? "Demo only"
+        : stopped
+          ? "Stopped"
+          : paused
+            ? "Paused"
+            : blocked
+              ? status
+              : pending
+                ? "Finding APIs…"
+                : "On demand",
     verify: async () =>
       !ui.services.some((s) => s.source === "Detected") || !!(await discovery?.verify()),
   };
