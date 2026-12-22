@@ -30,6 +30,7 @@ test("loads the unpacked MV3 popup offline without a service worker", async ({ h
       await tab.evaluate(async () => {
         const { id } = await chrome.windows.getCurrent();
         if (id === undefined) throw new Error("Missing test browser window");
+        await chrome.windows.update(id, { focused: true });
         await chrome.action.openPopup({ windowId: id });
       });
       await expect

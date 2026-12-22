@@ -2,6 +2,13 @@ import { expect } from "@playwright/test";
 import { action, readScenario, scenarioTest as test } from "../scenario-runner";
 
 test("QA-28 and QA-29 simulate a single bounded sequence without requests", async ({ app }) => {
+  await action(app, "Add service alias").click();
+  await app.getByLabel("Service alias").fill("Web API");
+  await action(app, "Save alias").click();
+  await action(app, "Assign test token").click();
+  await app.getByLabel("Test token", { exact: true }).fill("TEST_A");
+  await action(app, "Assign").click();
+  await expect(action(app, "Reveal")).toBeVisible();
   const requests: string[] = [];
   app.on("request", (request) => requests.push(request.resourceType()));
   await action(app, "Simulator").click();
@@ -26,5 +33,11 @@ test("QA-28 and QA-29 simulate a single bounded sequence without requests", asyn
       verdict: "PASS",
     });
   }
+  await action(app, "Tokens").click();
+  await action(app, "Reveal").click();
+  expect(await app.locator(".token-value code").evaluate((n) => n.textContent === "TEST_A")).toBe(
+    true,
+  );
+  await action(app, "Hide").click();
   expect(requests).toEqual([]);
 });

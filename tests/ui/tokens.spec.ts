@@ -184,6 +184,7 @@ function jwt(payload: unknown) {
 test("time claims display only the allowlisted dates and an independent TTL comparison", async ({
   page,
 }) => {
+  await page.clock.setFixedTime(new Date(1500000));
   await assign(
     page,
     "Web API",
@@ -202,6 +203,7 @@ test("time claims display only the allowlisted dates and an independent TTL comp
   await assign(page, "Reports API", jwt({ iat: 900, exp: 2700, aud: "SYNTHETIC_AUD" }));
   await card(page, "B").getByText("Time claims").click();
   await expect(card(page, "B")).toContainText("0 s · MATCH");
+  for (const id of ["A", "B"]) await expect(card(page, id)).toContainText("20m 0s left");
   await expect(page.getByRole("region")).toHaveCount(2);
 });
 
