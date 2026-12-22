@@ -103,6 +103,17 @@ Return to the manual workflow.
 - Check the [pilot scorecard](docs/pilot.md) for native toolbar tasks,
   independent reproduction and the release decision criteria.
 
+## Experimental build
+
+Run `npm run build:labs` and load `dist-labs/` separately in a test profile.
+The footer shows **Experimental**. These features remain outside the
+default package while the pilot is pending. The manifest and permissions
+are identical. Do not mix the two directories.
+
+- **Compare** captures before and after metadata in the current session.
+  A Demo exercise compares independent and shared refresh policies.
+  See [ATL-026](docs/qa/ATL-026.md).
+
 ## Icons
 
 The four PNGs in `public/icons/` are included in the repository. To regenerate

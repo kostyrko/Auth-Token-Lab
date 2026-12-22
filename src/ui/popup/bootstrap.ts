@@ -1,4 +1,5 @@
 import { version } from "../../../package.json";
+import { createCompare } from "./compare";
 import { createExport } from "./export";
 import { createHistory } from "./history";
 import { createServices } from "./services";
@@ -254,6 +255,11 @@ mode.onclick = switchMode;
 find("#settings").onclick = () => go("Settings");
 find("#clear").onclick = () => confirmChoice("Clear session?", () => reset(false));
 find("#version").textContent = `v${version}`;
+if (import.meta.env.MODE === "labs") {
+  const compare = createCompare();
+  panels.Compare = compare;
+  find("#version").append(" · Experimental");
+}
 theme.addEventListener("change", syncTheme);
 let interval: number;
 window.addEventListener("pageshow", () => {

@@ -10,6 +10,7 @@
   "scripts": {
     "check": "tsc --noEmit && biome check .",
     "build": "vite build && node scripts/check-build.ts",
+    "build:labs": "vite build --mode labs --outDir dist-labs && node scripts/check-build.ts --labs",
     "fixtures": "node scripts/fixtures.ts",
     "test:fixtures": "playwright test --project=fixtures",
     "test:unit": "vitest run tests/unit",
