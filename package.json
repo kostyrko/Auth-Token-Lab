@@ -15,7 +15,8 @@
     "test:unit": "vitest run tests/unit",
     "test:ui": "playwright test --project=ui",
     "test:extension": "playwright test --project=extension",
-    "test": "npm run check && npm run build && npm run test:unit && npm run test:ui && npm run test:fixtures && npm run test:extension"
+    "test:privacy": "node scripts/check-privacy.ts",
+    "test": "npm run check && npm run build && npm run test:unit && npm run test:ui && npm run test:fixtures && npm run test:extension && npm run test:privacy"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
