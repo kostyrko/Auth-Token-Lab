@@ -50,7 +50,7 @@ export class TestSessions {
   }
 
   revealForView(id: string) {
-    if (this.#sessions.get(id)?.source !== "Manual") return;
+    if (!this.#sessions.has(id)) return;
     return this.#values.revealForView(id);
   }
 

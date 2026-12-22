@@ -2,6 +2,29 @@ import { createDiscovery } from "../../platform/chrome/discovery";
 import type { Reading } from "../../platform/chrome/read";
 import { btn, el, type Service, type UI } from "./ui";
 
+const guidance = {
+  Candidate: "A possible API. Unrecognized paths from the same origin share this label.",
+  "Known prefix": "A request path matched a naming rule. Check the suggested service name.",
+  "Refresh APIs": "Rescan this tab’s recent requests without renewing any tokens.",
+  Pause: "Keep the last list and pause scans and assignments. The token clock keeps running.",
+  Resume: "Scan this page again to update the list.",
+  Stop: "Clear all services and token assignments. Reopen the popup to scan again.",
+  "Assign test token":
+    "Link a pasted sample to this service in the popup. Nothing is sent to the service.",
+};
+
+function detectionHelp() {
+  const help = el("details", "", "detection-help small");
+  const body = el("div", "", "stack");
+  for (const [term, explanation] of Object.entries(guidance)) {
+    const line = el("p");
+    line.append(el("strong", term), " · ", explanation);
+    body.append(line);
+  }
+  help.append(el("summary", "How detection works"), body);
+  return help;
+}
+
 function label(group: Reading["groups"][number], groups: Reading["groups"]) {
   const { rule, version, ordinal } = group;
   if (rule === "Candidate") return `API ${ordinal}`;
@@ -16,6 +39,8 @@ export function createServices(
   update: () => void,
   onLoss: () => void,
   prune: (ids: string[]) => void,
+  confirmChoice: (question: string, action: () => void, details: string) => void,
+  manualOnly = false,
 ) {
   let discovery: ReturnType<typeof createDiscovery> | undefined;
   const aliases = new Map<string, string>();
@@ -112,6 +137,12 @@ export function createServices(
   }
   function start() {
     if (ui.demo || stopped) return;
+    if (manualOnly) {
+      blocked = true;
+      status = "Use the toolbar on a site to detect APIs. Here you can add a service alias.";
+      update();
+      return;
+    }
     discovery = createDiscovery(() => stop(true));
     void read();
   }
@@ -147,15 +178,12 @@ export function createServices(
     name.focus();
     name.select();
   }
+  function assignmentBlock() {
+    if (paused) return "Resume detection to add or change token assignments.";
+    if (pending) return "Wait for the API scan to finish.";
+    return "";
+  }
   function render(root: HTMLElement) {
-    if (!ui.services.length) {
-      const empty = el("section", "", "card empty");
-      empty.append(
-        el("h2", "No test sessions"),
-        el("p", "Add a service alias or explore three sample services in Demo.", "muted"),
-      );
-      root.append(empty);
-    }
     const card = el("section", "", "card stack");
     card.id = "api-list";
     card.tabIndex = -1;
@@ -169,34 +197,52 @@ export function createServices(
         () => void read(),
       );
       refresh.disabled = pending || paused;
-      actions.append(
-        refresh,
-        btn(paused ? "Resume" : "Pause", () => {
-          if (paused) {
-            if (!ui.room(3)) return;
-            discovery?.resume();
-            paused = false;
-            ui.audit("Resume", "APIs");
-            void read();
-          } else {
-            discovery?.pause();
-            paused = true;
-            pending = false;
-            ui.audit("Pause", "APIs");
-            update();
-          }
-        }),
-        btn("Stop", () => stop(false)),
-      );
+      refresh.title = guidance["Refresh APIs"];
+      const toggleLabel = paused ? "Resume" : "Pause";
+      const toggle = btn(toggleLabel, () => {
+        if (paused) {
+          if (!ui.room(3)) return;
+          discovery?.resume();
+          paused = false;
+          ui.audit("Resume", "APIs");
+          void read();
+        } else {
+          discovery?.pause();
+          paused = true;
+          pending = false;
+          ui.audit("Pause", "APIs");
+          update();
+        }
+      });
+      toggle.title = guidance[toggleLabel];
+      const stopButton = btn("Stop", () => {
+        if (!ui.meta().summaries.length) return stop(false);
+        confirmChoice(
+          "Stop detection and clear assigned tokens?",
+          () => stop(false),
+          "All services, aliases and assigned tokens will be removed. History stays in this popup. Reopen it to detect APIs again.",
+        );
+      });
+      stopButton.title = guidance.Stop;
+      actions.append(refresh, toggle, stopButton);
       header.append(actions);
     }
     card.append(header);
     if (!ui.demo) {
-      const info = pending ? "Finding APIs…" : paused ? "Paused · Stale snapshot" : status;
+      const info = pending ? "Finding APIs…" : paused ? `Paused · ${assignmentBlock()}` : status;
       if (info) card.append(el("p", info, "muted"));
       if (limited)
         card.append(el("p", "Partial results · Limited to 500 entries and 20 groups", "warning"));
       if (changed) card.append(el("p", "Reassign required", "warning"));
+      if (!manualOnly)
+        card.append(
+          el(
+            "p",
+            "Detection reads request metadata only and never collects tokens.",
+            "small muted",
+          ),
+          detectionHelp(),
+        );
     }
     const summaries = ui.meta().summaries;
     for (const service of ui.services) {
@@ -217,7 +263,10 @@ export function createServices(
       ]
         .filter(Boolean)
         .join(" · ");
-      details.append(el("span", label, "small"));
+      const metadata = el("span", label, "small");
+      if (service.confidence === "Candidate" || service.confidence === "Known prefix")
+        metadata.title = guidance[service.confidence];
+      details.append(metadata);
       if (!ui.demo) details.append(btn("Rename", () => edit(details, service), "quiet"));
       row.append(top, details);
       if (!assigned) {
@@ -225,7 +274,8 @@ export function createServices(
           ui.selected = service.id;
           ui.refresh();
         });
-        assign.disabled = pending || paused;
+        assign.disabled = !!assignmentBlock();
+        assign.title = assignmentBlock() || guidance["Assign test token"];
         row.append(assign);
       }
       card.append(row);
@@ -241,6 +291,7 @@ export function createServices(
     start,
     clear,
     render,
+    assignmentBlock,
     state: () =>
       ui.demo
         ? "Demo only"

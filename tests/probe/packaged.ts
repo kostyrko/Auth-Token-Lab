@@ -280,6 +280,8 @@ async function reloadDuringRead(control: Page, page: Page) {
 }
 
 async function run(context: BrowserContext) {
+  const workers = new Set(context.serviceWorkers().map((worker) => worker.url()));
+  context.on("serviceworker", (worker) => workers.add(worker.url()));
   let records = 0;
   let external = 0;
   const app = await startFixtures(() => records++);
@@ -297,6 +299,7 @@ async function run(context: BrowserContext) {
     });
     context.setDefaultTimeout(10_000);
     const control = await controller(context);
+    const installWorker = new URL("install.js", control.url()).href;
     const page = await context.newPage();
     const visit = async (name: string) => {
       await page.goto(name === "protected" ? "chrome://extensions/" : `${app.origins.O1}/${name}`);
@@ -343,7 +346,8 @@ async function run(context: BrowserContext) {
       console.log(name, rows.length, "groups PASS");
     }
     stage = "fixture and privacy totals";
-    verify(Number(records) === 544 && external === 0 && context.serviceWorkers().length === 0);
+    verify(Number(records) === 544 && external === 0);
+    for (const url of workers) verify(url === installWorker);
     verify(
       await control.evaluate(
         async () => !(await indexedDB.databases()).length && !(await caches.keys()).length,

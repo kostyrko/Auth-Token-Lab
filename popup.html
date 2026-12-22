@@ -12,6 +12,11 @@
   <header>
     <img src="/icons/lab-128.png" width="32" height="32" alt="" />
     <div class="brand"><h1>Auth Token Lab</h1><span id="context"></span></div>
+    <button id="help" type="button" aria-label="Help" title="Quick guide" aria-haspopup="dialog">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 0 1 5.5.7c0 2.1-2.8 2.4-2.8 4.1M12 17v.1"/>
+      </svg>
+    </button>
     <button id="mode" type="button">Demo</button>
     <button id="settings" type="button" aria-label="Settings" title="Settings">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
@@ -22,10 +27,30 @@
   <nav aria-label="Workspace"></nav>
   <div id="notice" role="status" aria-live="polite"></div>
   <main tabindex="-1"></main>
-  <footer><span id="version"></span><button type="button" id="clear" class="quiet">Clear session</button></footer>
-  <dialog aria-labelledby="question">
+  <footer>
+    <span id="version"></span>
+    <button id="guide-shortcut" type="button" class="quiet" title="Open the offline guide and tutorials in a new tab">Guide</button>
+    <button id="taller" type="button" class="quiet" title="Open a fresh 750 px window for manual tests and Demo">Taller window ↗</button>
+    <button type="button" id="clear" class="quiet">Clear session</button>
+  </footer>
+  <dialog id="confirm" aria-labelledby="question">
     <h2 id="question">Confirm change</h2><p id="details">Only this popup will be cleared. Copies already in your clipboard will remain.</p>
     <div class="actions"><button id="cancel" type="button" autofocus>Cancel</button><button type="button" id="continue" class="primary">Continue</button></div>
+  </dialog>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <div class="row">
+      <h2 id="guide-title">Quick guide</h2>
+      <button id="open-guide" type="button" class="primary" title="Read the full guide and try the tutorials">Open guide</button>
+      <button id="close-guide" type="button" autofocus>Close</button>
+    </div>
+    <h3>Read a token</h3>
+    <p>In Tokens, choose Inspect token. Paste a test value with or without Bearer, or try the example JWT. Reveal shows the value for 10 seconds.</p>
+    <h3>Work with several APIs</h3>
+    <p>Detection lists possible services. It never reads authentication headers. Assign test token links your own sample to an API here. Select multiple APIs to share it.</p>
+    <h3>Check expiry</h3>
+    <p>Simulate moves a copy of the clock. T0 is the test start. A token can be used from nbf until just before exp. Only the server can confirm access.</p>
+    <h3>Explore sample data</h3>
+    <p>Demo has two sample sessions and simulated storage. Switching modes clears this session. Copies already in your clipboard remain.</p>
   </dialog>
 </body>
 </html>

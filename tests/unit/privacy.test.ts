@@ -29,8 +29,11 @@ const popup = `<!doctype html>
 function fixture(root: string) {
   const file = (name: string) => join(root, name);
   for (const name of ["package.json", "package-lock.json"]) copyFileSync(name, file(name));
-  for (const folder of ["dist", "public"])
+  for (const folder of ["dist", "public"]) {
     cpSync("public/icons", file(`${folder}/icons`), { recursive: true });
+    for (const name of ["guide.html", "guide.css", "install.js"])
+      copyFileSync(`public/${name}`, file(`${folder}/${name}`));
+  }
   mkdirSync(file("dist/assets"));
   const writeManifest = (value: unknown) => {
     for (const folder of ["dist", "public"])
@@ -56,7 +59,7 @@ function runCli(root: string) {
 }
 
 describe("QA-01 and QA-35 static controls", () => {
-  it("allows explicit Demo data and the two extension APIs", () => {
+  it("allows explicit Demo data, the offline guide and the fixed install listener", () => {
     using temp = mkdtempDisposableSync(join(tmpdir(), "atl-policy-"));
     const { scan } = fixture(temp.path);
     expect(scan().findings).toEqual({});
@@ -126,6 +129,55 @@ describe("QA-01 and QA-35 static controls", () => {
     for (const text of ['@import "x";', "body{background:url(x)}"]) {
       writeFileSync(file(css), text);
       expect(scan().findings).toEqual({ styles: 1 });
+    }
+  });
+
+  it("rejects extra worker behavior and remote or executable content in the offline guide", () => {
+    using temp = mkdtempDisposableSync(join(tmpdir(), "atl-policy-"));
+    const { file, scan } = fixture(temp.path);
+    for (const [asset, extra, problem] of [
+      ["install.js", "chrome.runtime.onStartup.addListener(() => {});", "script"],
+      ["guide.css", '@import "other.css"', "styles"],
+      ["guide.html", '<script src="install.js"></script>', "markup"],
+      ["guide.html", '<a href="https://example.test/">Other</a>', "markup"],
+      ["guide.html", '<a href="./popup.html#other">Other</a>', "markup"],
+      ["guide.html", '<input type="text">', "markup"],
+    ] as const) {
+      const original = readFileSync(`public/${asset}`, "utf8");
+      for (const folder of ["dist", "public"])
+        writeFileSync(file(`${folder}/${asset}`), original + extra);
+      expect(scan().findings).toEqual({ [problem]: 1 });
+      for (const folder of ["dist", "public"]) writeFileSync(file(`${folder}/${asset}`), original);
+    }
+  });
+
+  it("allows only literal workspace and guide URLs with fixed window options and no opener", () => {
+    using temp = mkdtempDisposableSync(join(tmpdir(), "atl-policy-"));
+    const { file, scan } = fixture(temp.path);
+    const flags = "popup,noopener,noreferrer,width=540,height=750";
+    const args = `'popup.html#workspace','_blank','${flags}'`;
+    for (const syntax of [
+      args,
+      args.replaceAll("'", "`"),
+      "'guide.html','_blank','noopener,noreferrer'",
+    ]) {
+      writeFileSync(file(js), `window.open(${syntax})`);
+      expect(scan().ok).toBe(true);
+    }
+    for (const code of [
+      `window.open(${args.replace("popup.html", "other.html")})`,
+      `window.open(${args.replace("noopener,", "")})`,
+      `window.open(${args}, data)`,
+      `window.open(url,'_blank','${flags}')`,
+      `window.open(\`popup.html#\${data}\`,'_blank','${flags}')`,
+      `window.open('https://example.test','_blank','${flags}')`,
+      "const external = window.open",
+      "window.open('guide.html?value='+data,'_blank','noopener,noreferrer')",
+      "window.open('guide.html','_blank','noopener')",
+      "chrome.tabs.create({url:'guide.html'})",
+    ]) {
+      writeFileSync(file(js), code);
+      expect(scan().findings).toEqual({ script: 1 });
     }
   });
 

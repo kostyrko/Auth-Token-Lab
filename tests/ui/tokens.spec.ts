@@ -35,7 +35,7 @@ test("rejects line breaks before normalization, and cancel clears the draft", as
     data.setData("text/plain", "TEST_A\r\nTEST_B");
     input.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, cancelable: true }));
   });
-  await expect(page.getByRole("alert")).toHaveText("INVALID_CHARACTERS");
+  await expect(page.getByRole("alert")).toHaveText("Use one line without spaces inside the token.");
   expect((await field.inputValue()).length).toBe(0);
   await field.fill("TEST_A");
   await field.press("Escape");
@@ -49,12 +49,12 @@ test("requires explicit services and keeps an accepted value out of HTML", async
   const assign = page.getByRole("button", { name: "Assign", exact: true });
   await field.fill("TEST_A");
   await assign.click();
-  await expect(page.getByRole("alert")).toHaveText("SELECT_SERVICE");
+  await expect(page.getByRole("alert")).toHaveText("Select at least one API for this token.");
   await page.getByLabel("Web API").check();
   await page.getByLabel("Management API").check();
   await field.fill("Bearer Bearer TEST_A");
   await assign.click();
-  await expect(page.getByRole("alert")).toHaveText("MULTIPLE_PREFIXES");
+  await expect(page.getByRole("alert")).toHaveText("Keep at most one Bearer prefix.");
   expect((await field.inputValue()).length).toBe(0);
   await field.fill("Bearer TEST_A");
   await assign.click();

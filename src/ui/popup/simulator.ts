@@ -8,6 +8,7 @@ import {
 } from "../../contracts/report";
 import { fixtureExpectation, maxOffset, relativeClock } from "../../domain/simulation";
 import { httpPresets, renderHttpEvents } from "./http-simulation";
+import { utc } from "./token-claims";
 import { btn, el, type Panel, type SimulationSeed, type UI } from "./ui";
 import "./simulator.css";
 
@@ -34,6 +35,32 @@ function fixture(missing = false): TimeInput {
   return { nbfSec: 5, expSec: missing ? null : 60, atSec: 0 };
 }
 
+function clockGuide() {
+  const guide = el("details", "", "sim-guide");
+  const terms = el("dl");
+  for (const [claim, meaning] of [
+    ["iat", "When the token was issued. This is the usual test start (T0)."],
+    ["nbf", "The earliest time the token may be used. The window opens here."],
+    ["exp", "When the token expires. The window closes here."],
+  ] as const) {
+    terms.append(el("dt", claim), el("dd", meaning));
+  }
+  guide.append(
+    el("summary", "What do iat, nbf and exp mean?"),
+    terms,
+    el(
+      "p",
+      "If the window opens at 5 s and closes at 60 s, T+59 is inside the window. At T+60 the token has expired.",
+    ),
+    el(
+      "p",
+      "Only the test clock moves. The original token and its expiry stay unchanged.",
+      "muted",
+    ),
+  );
+  return guide;
+}
+
 type Simulator = Panel & { seed: (seed: SimulationSeed) => void; latest: () => Report | null };
 export function createSimulator(): Simulator {
   let mode: "TIME" | "HTTP" = "TIME";
@@ -42,6 +69,7 @@ export function createSimulator(): Simulator {
   let input = fixture();
   let targetCount = 2;
   let source = "Synthetic clock";
+  let start: number | undefined;
   let original: { exp?: number } | null = null;
   let live: HTMLElement | null = null;
   let expectation = "fixture";
@@ -72,6 +100,7 @@ export function createSimulator(): Simulator {
     input = fixture(clock === "missing");
     targetCount = 2;
     source = "Synthetic clock";
+    start = undefined;
     blocked = false;
     original = null;
     live = null;
@@ -89,7 +118,15 @@ export function createSimulator(): Simulator {
       return;
     }
     input = value.input;
-    source = `T0 from ${value.basis} · ${new Date(value.start * 1000).toISOString()}`;
+    start = value.start;
+    source =
+      value.basis === "iat"
+        ? "Token issued (iat)"
+        : value.basis === "entry time"
+          ? "When you started this simulation"
+          : input.nbfSec === 0
+            ? "Window opens (nbf)"
+            : "Token expires (exp)";
     if (data.tokenId) {
       original = {};
       if (data.exp !== undefined) original.exp = data.exp;
@@ -234,9 +271,16 @@ export function createSimulator(): Simulator {
       return;
     }
     controls.append(expectationField(ui, timeOutcomes, clock === "fixture"));
-    card.append(
-      el("p", `${source} · ${targetCount} target${targetCount === 1 ? "" : "s"}`, "muted small"),
-    );
+    const guide = el("div", "", "sim-origin");
+    const example = el("p", "T+60 means 60 seconds after the test starts.", "small");
+    example.id = "sim-offset-help";
+    const targets = `${targetCount} target${targetCount === 1 ? "" : "s"}`;
+    const heading = el("div", "", "row");
+    heading.append(el("strong", `Test start (T0) · ${source}`), el("span", targets, "small muted"));
+    guide.append(heading);
+    if (start !== undefined) guide.append(el("p", utc(start), "small muted"));
+    guide.append(example, clockGuide());
+    card.append(guide);
 
     function offset(name: string, key: keyof TimeInput) {
       const node = el("input");
@@ -245,6 +289,10 @@ export function createSimulator(): Simulator {
       node.max = String(maxOffset);
       node.step = "0.001";
       node.placeholder = "Absent";
+      node.setAttribute(
+        "aria-describedby",
+        key === "atSec" ? "sim-offset-help" : "sim-window-help",
+      );
       const current = input[key];
       if (current !== null && Number.isFinite(current)) node.value = String(current);
       node.addEventListener("input", () => {
@@ -266,7 +314,13 @@ export function createSimulator(): Simulator {
     if (clock === "custom") {
       const dates = el("div", "", "sim-fields");
       dates.append(offset("nbf (s)", "nbfSec"), offset("exp (s)", "expSec"));
-      card.append(dates, el("p", "Leave a boundary blank to omit it.", "small muted"));
+      const help = el(
+        "p",
+        "Set the start (nbf) and expiry (exp) in seconds after T0. Leave either blank to omit it.",
+        "small muted",
+      );
+      help.id = "sim-window-help";
+      card.append(dates, help);
     }
     const actions = el("div", "", "sim-now");
     actions.append(
@@ -281,24 +335,33 @@ export function createSimulator(): Simulator {
     }
     function boundary(kind: "nbf" | "exp", time: number | null) {
       if (time === null || !Number.isFinite(time)) {
-        card.append(el("p", kind === "nbf" ? "No declared start" : "No expiration", "muted small"));
+        card.append(
+          el(
+            "p",
+            kind === "nbf" ? "No start time (nbf) provided" : "No expiry (exp) provided",
+            "muted small",
+          ),
+        );
         return;
       }
       const row = el("div", "", "sim-steps");
+      const caption = el(
+        "strong",
+        `${kind === "nbf" ? "Window opens" : "Token expires"} (${kind}) · T+${time} s`,
+      );
+      caption.id = `sim-${kind}-time`;
+      row.append(caption);
       for (const delta of [-1, 0, 1]) {
         const next = (Math.round(time * 1000) + delta * 1000) / 1000;
         const name = delta === 0 ? `At ${kind}` : `${kind} ${delta < 0 ? "−" : "+"} 1s`;
         const step = btn(name, () => move(next));
         step.disabled = next < 0 || next > maxOffset;
         step.title = `T+${next} s`;
+        step.setAttribute("aria-describedby", caption.id);
         step.setAttribute("aria-pressed", String(next === input.atSec));
         row.append(step);
       }
       card.append(row);
-    }
-    if (clock !== "custom") {
-      const label = (n: number | null) => (n === null ? "—" : `${n} s`);
-      card.append(el("p", `nbf ${label(input.nbfSec)} · exp ${label(input.expSec)}`, "small"));
     }
     if (clock !== "custom" || report) {
       boundary("nbf", input.nbfSec);

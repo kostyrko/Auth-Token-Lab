@@ -29,6 +29,7 @@ const permitted = {
   Manual: new Set([...tokenCodes, "ASSIGNED", "INVALID_TOKEN", "REVEALED", "STALE_ASSIGNMENT"]),
   Demo: new Set([
     ...tokenCodes,
+    "REVEALED",
     "PREVIEWED",
     "INJECTED",
     "RESTORED",

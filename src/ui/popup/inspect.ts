@@ -1,0 +1,134 @@
+import { inspectTime } from "../../domain/token-summary";
+import { EphemeralValues, type InputError } from "../../platform/browser/ephemeral-values";
+import { tokenActions } from "./token-actions";
+import { appendClaims, description } from "./token-claims";
+import { tokenClock } from "./token-clock";
+import { inputMessages, testTokenInput } from "./token-editor";
+import { btn, el, type Panel, type UI } from "./ui";
+
+function example() {
+  const encode = (data: object) =>
+    btoa(JSON.stringify(data)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  const now = Math.floor(Date.now() / 1000);
+  const payload = {
+    aud: "sample-api",
+    iat: now - 600,
+    nbf: now - 595,
+    exp: now + 1200,
+    scope: "orders.read reports.read",
+    roles: ["viewer"],
+    permissions: ["reports:download"],
+  };
+  return [encode({ typ: "JWT" }), encode(payload), "example"].join(".");
+}
+
+export function createInspector(startWithExample = false): Panel {
+  const values = new EphemeralValues();
+  let dispose: (() => void) | undefined;
+  let update: (() => void) | undefined;
+  function clear() {
+    dispose?.();
+    dispose = undefined;
+    update = undefined;
+    values.clear();
+  }
+  function render(root: HTMLElement, ui: UI) {
+    clear();
+    const card = el("section", "", "stack card inspector");
+    const header = el("div", "", "row");
+    const back = btn("Back to tokens", () => ui.go("Tokens"), "quiet");
+    header.append(el("h2", "Inspect token"), back);
+    root.append(header, card);
+    const label = el("label", "Test token", "field");
+    const error = el("p", "", "danger small");
+    error.setAttribute("role", "alert");
+    function reject(reason: InputError) {
+      input.value = "";
+      error.textContent = inputMessages[reason];
+      input.focus();
+    }
+    const input = testTokenInput(() => reject("INVALID_CHARACTERS"));
+    label.append(input);
+    dispose = () => {
+      input.value = "";
+    };
+    function show(sample: boolean) {
+      if (!input.isConnected) return;
+      const result = values.put(sample ? example() : input.value);
+      input.value = "";
+      if ("error" in result) return reject(result.error);
+      const id = result.id;
+      const facts = values.describe(id);
+      const another = btn("Inspect another", () => {
+        clear();
+        ui.notify("");
+        ui.refresh();
+        root.querySelector("input")?.focus();
+      });
+      header.replaceChildren(el("h2", sample ? "Example JWT" : "Token details"), back);
+      card.replaceChildren(description(facts));
+      const paint = tokenClock(card, null, facts);
+      update = () => {
+        const status = inspectTime(facts, Date.now() / 1000);
+        paint(
+          status,
+          status.remaining !== null && status.remaining > 0 && status.remaining <= ui.alertLead,
+        );
+      };
+      update();
+      dispose = tokenActions(
+        card,
+        { id, source: sample ? "Demo" : "Manual" },
+        values,
+        ui,
+        facts,
+        true,
+      );
+      appendClaims(card, facts, ui.expectedTtl);
+      if (facts.parseStatus === "UNVERIFIED" && facts.dates.exp !== undefined) {
+        const simulate = btn(
+          "Simulate expiry",
+          () => ui.simulate({ targets: [1], ...facts.dates }),
+          "primary",
+        );
+        simulate.title = "Use these timestamps in Simulator. The test token is cleared.";
+        card.append(
+          el("p", "Simulation keeps only the time fields and clears this token.", "small muted"),
+          simulate,
+        );
+      }
+      card.append(another);
+      root.scrollTop = 0;
+      back.focus({ preventScroll: true });
+    }
+    const actions = el("div", "", "actions");
+    actions.append(
+      btn("Inspect", () => show(false), "primary"),
+      btn("Try example JWT", () => show(true)),
+    );
+    input.onkeydown = (e) => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      e.preventDefault();
+      show(false);
+    };
+    card.append(
+      el(
+        "p",
+        "Paste a test token to read its permissions and expiry. No API assignment is needed.",
+      ),
+      label,
+      error,
+      actions,
+      el(
+        "p",
+        "Use test data only. Leaving this view clears the sample. Nothing is sent to a server.",
+        "small muted",
+      ),
+    );
+    if (startWithExample) {
+      startWithExample = false;
+      show(true);
+    }
+  }
+  return { render, clear, leave: clear, tick: () => update?.() };
+}

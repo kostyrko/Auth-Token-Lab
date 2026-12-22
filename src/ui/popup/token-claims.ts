@@ -36,7 +36,9 @@ export function appendClaims(card: HTMLElement, facts: TokenFacts, expectedTtl: 
   const fields = el("dl", "", "claim-list");
   const add = (name: string, text: string, cls = "") =>
     fields.append(el("dt", name), el("dd", text, cls));
-  for (const key of ["iat", "nbf", "exp"] as const) add(key, utc(facts.dates[key]));
+  add("Issued at (iat)", utc(facts.dates.iat));
+  add("Usable from (nbf)", utc(facts.dates.nbf));
+  add("Expires at (exp)", utc(facts.dates.exp));
   const result = inspectTime(facts, Date.now() / 1000, expectedTtl);
   add("Declared TTL", duration(result.declaredTtl));
   add("Expected TTL", expectedTtl === null ? "Not set" : duration(expectedTtl));
@@ -51,6 +53,11 @@ export function appendClaims(card: HTMLElement, facts: TokenFacts, expectedTtl: 
   details.append(
     el("summary", "Time claims"),
     fields,
+    el(
+      "p",
+      "TTL is the time between issue and expiry. The countdown shows how much of that time remains.",
+      "muted small",
+    ),
     el("p", "Server response not observed", "muted small"),
   );
   card.append(details);

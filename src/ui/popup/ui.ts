@@ -1,5 +1,6 @@
 export type View =
   | "Tokens"
+  | "Inspect"
   | "Storage"
   | "Simulator"
   | "History"
@@ -47,6 +48,7 @@ export interface UI {
   changed: () => void;
   simulate: (seed: SimulationSeed) => void;
   checkContext: () => Promise<boolean>;
+  assignmentBlock?: () => string;
   meta: () => Meta;
   applyDemo: (change: DemoChange) => void;
   audit: (code: string, source?: string, attempt?: number) => boolean;

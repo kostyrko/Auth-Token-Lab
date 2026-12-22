@@ -22,4 +22,4 @@ for (const label of [
 ]) {
   assert.equal(script.includes(label), labs, "Unexpected experimental feature set");
 }
-console.log("Verified the packaged manifest, popup and icons.");
+console.log("Verified the packaged manifest, popup, guide, install worker and icons.");

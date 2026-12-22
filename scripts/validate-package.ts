@@ -12,6 +12,9 @@ export function validatePackage(directory: string, metadata: typeof manifest) {
   }
 
   requireFile(metadata.action.default_popup);
+  requireFile(metadata.background.service_worker);
+  requireFile("guide.html");
+  requireFile("guide.css");
   for (const icon of Object.values(metadata.icons)) requireFile(icon);
   for (const icon of Object.values(metadata.action.default_icon)) requireFile(icon);
 }

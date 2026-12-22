@@ -274,6 +274,8 @@ try {
   });
   const watchdog = setTimeout(() => void context.close().catch(() => {}), 60_000);
   try {
+    const workers = new Set(context.serviceWorkers().map((worker) => worker.url()));
+    context.on("serviceworker", (worker) => workers.add(worker.url()));
     let traffic = 0;
     let errors = 0;
     context.on("console", (message) => {
@@ -312,7 +314,10 @@ try {
       console.log(scenario, "PASS");
     }
     stage = "network and browser errors";
-    if (traffic || errors || context.serviceWorkers().length) throw new Error();
+    if (traffic || errors) throw new Error();
+    for (const url of workers) {
+      if (url !== `chrome-extension://${id}/install.js`) throw new Error("Unexpected worker");
+    }
     console.log(
       "QA-01/08/14/15/22/24/34 automated checks PASS · no native typing, zoom or clipboard access",
     );

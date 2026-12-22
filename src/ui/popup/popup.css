@@ -11,7 +11,7 @@
   --warn: #925100;
   --bad: #b32839;
   font:
-    13px / 1.45 system-ui,
+    15px / 1.45 system-ui,
     sans-serif;
   color: var(--text);
   background: var(--surface);
@@ -35,12 +35,19 @@
   overflow-wrap: anywhere;
 }
 body {
+  /* Chrome extension pages apply a smaller default size to body. */
+  font: inherit;
   width: 440px;
   max-width: 100%;
   margin: 0;
-  max-height: 590px;
+  height: 600px;
   display: flex;
   flex-direction: column;
+}
+html.workspace body {
+  width: min(100%, 760px);
+  height: 100vh;
+  margin-inline: auto;
 }
 header,
 footer,
@@ -66,12 +73,17 @@ header img {
 .brand {
   margin-right: auto;
 }
+#context {
+  display: block;
+  text-wrap: balance;
+  overflow-wrap: normal;
+}
 #context,
 #version,
 .muted,
 small,
 .small {
-  font-size: 12px;
+  font-size: 0.9rem;
   color: var(--muted);
 }
 h1,
@@ -81,17 +93,17 @@ p {
   margin: 0;
 }
 h1 {
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.55px;
   line-height: 1.2;
 }
 h2 {
-  font-size: 16px;
+  font-size: 17px;
   letter-spacing: -0.3px;
 }
 h3 {
-  font-size: 14px;
+  font-size: 15px;
 }
 button,
 input,
@@ -120,11 +132,11 @@ nav button {
   flex: auto;
   background: transparent;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
   border: 0;
   border-bottom: 2px solid transparent;
   border-radius: 0;
-  padding: 9px 7px;
+  padding: 9px 5px;
 }
 button:disabled {
   opacity: 0.55;
@@ -140,6 +152,7 @@ button.quiet {
   background: transparent;
   color: var(--muted);
 }
+#help,
 #settings {
   padding: 6px;
   display: grid;
@@ -168,7 +181,8 @@ nav button[aria-current="page"] {
 }
 main {
   padding: 14px;
-  min-height: 145px;
+  flex: 1;
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -245,7 +259,7 @@ fieldset .row {
 }
 .badge {
   display: inline-block;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 650;
   line-height: 1.6;
   padding: 2px 7px;
@@ -262,21 +276,68 @@ fieldset .row {
 .warning {
   color: var(--warn);
 }
+#notice {
+  flex-shrink: 0;
+}
 #notice:not(:empty) {
   padding: 8px 14px;
   color: var(--accent);
   background: var(--tint);
 }
 .empty {
-  text-align: center;
-  padding: 24px 12px;
+  padding: 16px;
+  gap: 6px;
 }
-.empty h2 {
-  margin-bottom: 5px;
+.empty .session-toolbar {
+  justify-content: flex-start;
+  margin-top: 6px;
 }
+.empty .primary {
+  margin-left: 0;
+}
+.detection-help summary {
+  color: var(--accent);
+}
+.detection-help[open] .stack {
+  margin-top: 8px;
+  gap: 6px;
+}
+#guide h3 {
+  margin-top: 12px;
+}
+dialog p {
+  margin: 10px 0 16px;
+}
+#guide p {
+  margin: 4px 0 0;
+}
+#guide {
+  width: min(410px, 94%);
+  max-height: 90vh;
+}
+footer .quiet {
+  font-size: 0.9rem;
+  padding: 6px 3px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#taller,
+#guide-shortcut {
+  color: var(--accent);
+}
+#guide-title {
+  margin-right: auto;
+}
+#version {
+  flex: 1;
+  overflow-wrap: normal;
+}
+
 footer {
   padding: 6px 14px;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px;
   border-top: 1px solid var(--line);
 }
 dialog {
@@ -290,14 +351,11 @@ dialog {
 dialog::backdrop {
   background: rgb(8 20 34 / 0.5);
 }
-dialog p {
-  margin: 10px 0 16px;
-}
 pre {
   white-space: pre-wrap;
   overflow: auto;
   font:
-    12px / 1.4 ui-monospace,
+    14px / 1.45 ui-monospace,
     monospace;
   max-height: 245px;
   background: var(--surface);
@@ -307,15 +365,22 @@ pre {
 label {
   font-weight: 500;
 }
-@media (min-height: 340px) and (max-height: 589px) {
+@media (min-height: 250px) and (max-height: 599px) {
   body {
     max-height: 100vh;
   }
-  main {
-    min-height: 70px;
+  #guide {
+    max-height: 85vh;
   }
 }
 @media (max-width: 360px) {
+  #open-guide {
+    order: 1;
+    width: 100%;
+  }
+  header img {
+    display: none;
+  }
   nav {
     padding-inline: 5px;
   }
@@ -331,7 +396,7 @@ label {
     padding: 10px;
   }
   h1 {
-    font-size: 15px;
+    font-size: 16px;
   }
   main {
     padding: 10px;
@@ -341,6 +406,25 @@ label {
   }
   .grid {
     grid-template-columns: 1fr;
+  }
+  footer {
+    gap: 3px;
+    padding: 5px 6px;
+  }
+  #version {
+    flex-basis: 100%;
+    text-align: center;
+  }
+  footer .quiet {
+    font-size: 13px;
+    padding: 5px 3px;
+  }
+  #mode {
+    padding-inline: 6px;
+  }
+  #help,
+  #settings {
+    padding: 4px;
   }
 }
 :root [hidden] {

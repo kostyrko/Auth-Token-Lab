@@ -4,6 +4,7 @@ import { createExport } from "./export";
 import { createGenerate } from "./generate";
 import { createHistory } from "./history";
 import { createInject } from "./inject";
+import { createInspector } from "./inspect";
 import { createServices } from "./services";
 import { createSimulator } from "./simulator";
 import { createStorage } from "./storage";
@@ -19,7 +20,12 @@ const main = find("main");
 const nav = find("nav");
 const mode = find("#mode");
 const notice = find("#notice");
-const dialog = find<HTMLDialogElement>("dialog");
+const dialog = find<HTMLDialogElement>("#confirm");
+const guide = find<HTMLDialogElement>("#guide");
+const tutorialExample = location.hash === "#example";
+const tutorialDemo = location.hash === "#demo";
+const standalone = location.hash === "#workspace" || tutorialExample || tutorialDemo;
+document.documentElement.classList.toggle("workspace", standalone);
 const theme = window.matchMedia("(prefers-color-scheme: dark)");
 const tokens = createTokens();
 const simulator = createSimulator();
@@ -31,13 +37,14 @@ const historyPanel = createHistory(() => {
   panels["Generate tests"]?.clear();
 });
 const panels: Partial<Record<View, Panel>> = {
+  Inspect: createInspector(tutorialExample),
   Storage: createStorage(),
   Simulator: simulator,
   History: historyPanel,
   Export: createExport(simulator),
 };
 let writes = 0;
-let view: View = "Tokens";
+let view: View = tutorialExample ? "Inspect" : "Tokens";
 let cookiePresent = false;
 let cookieExpiry: number | undefined;
 let serial = 1;
@@ -50,7 +57,12 @@ function notify(message: string) {
   notice.textContent = message;
   if (message) messageTimer = window.setTimeout(() => notify(""), 4500);
 }
-function confirmChoice(question: string, action: () => void) {
+function confirmChoice(
+  question: string,
+  action: () => void,
+  details = "Only this session will be cleared. Copies already in your clipboard will remain.",
+) {
+  find("#details").textContent = details;
   find("#question").textContent = question;
   confirmAction = action;
   dialog.showModal();
@@ -85,6 +97,7 @@ const ui: UI = {
     go("Simulator");
   },
   checkContext: async () => services.verify(),
+  assignmentBlock: () => services.assignmentBlock(),
   copy: async (text) => {
     if (!historyPanel.room(writes + 1)) throw new Error("History full");
     writes++;
@@ -120,10 +133,13 @@ const services = createServices(
     go("Tokens");
   },
   tokens.prune,
+  confirmChoice,
+  standalone,
 );
 function endSession() {
   services.clear();
   tokens.clear();
+  if (guide.open) guide.close();
   if (dialog.open) dialog.close();
   panels[view]?.leave?.();
   for (const panel of Object.values(panels)) panel.clear();
@@ -137,7 +153,7 @@ function endSession() {
   ui.changed();
   main.replaceChildren();
 }
-function reset(demo: boolean) {
+function reset(demo: boolean, destination: View = "Tokens") {
   endSession();
   serial++;
   ui.demo = demo;
@@ -154,11 +170,18 @@ function reset(demo: boolean) {
     const expiry = tokens.summaries().find((token) => token.id === "A")?.exp;
     if (expiry !== undefined) cookieExpiry = expiry - 600;
   }
-  go("Tokens");
+  go(destination);
   services.start();
 }
 function switchMode() {
-  confirmChoice("Switching modes clears this session.", () => reset(!ui.demo));
+  const storage = view === "Storage" && !ui.demo;
+  confirmChoice(
+    "Switching modes clears this session.",
+    () => reset(!ui.demo, storage ? "Storage" : "Tokens"),
+    ui.demo
+      ? "Return to your workspace and discard the Demo session."
+      : "Demo replaces current tokens, assignments and history with two synthetic sessions and sample storage.",
+  );
 }
 function go(next: View) {
   tokens.leave?.();
@@ -167,7 +190,8 @@ function go(next: View) {
   notify("");
   render();
   main.scrollTop = 0;
-  main.focus({ preventScroll: true });
+  if (view === "Inspect") main.querySelector("input")?.focus();
+  else main.focus({ preventScroll: true });
 }
 function syncTheme() {
   document.documentElement.dataset.theme =
@@ -229,14 +253,21 @@ function settings() {
 }
 function render() {
   mode.textContent = ui.demo ? "Exit Demo" : "Demo";
+  mode.title = ui.demo
+    ? "Leave the synthetic session"
+    : "Explore two sample tokens and simulated storage";
   find("#context").textContent = ui.demo
     ? "Demo · orion.example.test"
-    : `Current tab · Session ${serial}`;
+    : standalone
+      ? "Manual workspace"
+      : `Current tab · Session ${serial}`;
   nav.replaceChildren();
   const views: View[] = ["Tokens", ...(Object.keys(panels) as View[])];
   for (const item of views) {
+    if (item === "Inspect") continue;
     const button = btn(item, () => go(item));
-    if (view === item) button.setAttribute("aria-current", "page");
+    if (view === item || (view === "Inspect" && item === "Tokens"))
+      button.setAttribute("aria-current", "page");
     nav.append(button);
   }
   main.replaceChildren();
@@ -249,13 +280,48 @@ function render() {
   } else panels[view]?.render(main, ui);
 }
 document.addEventListener("keydown", (event) => {
-  if (event.defaultPrevented || event.key !== "Escape" || dialog.open) return;
+  if (event.defaultPrevented || event.key !== "Escape" || dialog.open || guide.open) return;
+  if (view === "Inspect") {
+    event.preventDefault();
+    go("Tokens");
+    main.querySelector<HTMLButtonElement>(".inspect-btn")?.focus();
+  }
   if (view === "Settings") {
     event.preventDefault();
     go("Tokens");
     find("#settings").focus();
   }
 });
+find("#help").onclick = () => guide.showModal();
+find("#close-guide").onclick = () => guide.close();
+function openGuide() {
+  if (guide.open) guide.close();
+  const open = () => window.open("guide.html", "_blank", "noopener,noreferrer");
+  if (standalone) {
+    open();
+    return;
+  }
+  confirmChoice(
+    "Open the guide in a new tab?",
+    open,
+    "The toolbar popup will close and clear this session, including tokens, assignments and history. The guide receives no session data.",
+  );
+}
+find("#open-guide").onclick = openGuide;
+find("#guide-shortcut").onclick = openGuide;
+find("#taller").hidden = standalone;
+find("#taller").onclick = () =>
+  confirmChoice(
+    "Open a taller window?",
+    () => {
+      window.open(
+        "popup.html#workspace",
+        "_blank",
+        "popup,noopener,noreferrer,width=540,height=750",
+      );
+    },
+    "Start a new 750 px workspace for manual tokens and Demo. The toolbar popup closes. Its tokens, history and detected APIs won’t transfer.",
+  );
 mode.onclick = switchMode;
 find("#settings").onclick = () => go("Settings");
 find("#clear").onclick = () => confirmChoice("Clear session?", () => reset(false));
@@ -288,5 +354,8 @@ window.addEventListener("pageshow", (event) => {
   if (event.persisted) reset(false);
 });
 syncTheme();
-render();
-services.start();
+if (tutorialDemo) reset(true);
+else {
+  render();
+  services.start();
+}

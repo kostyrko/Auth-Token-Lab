@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Guide &amp; tutorials · Auth Token Lab</title>
+  <link rel="icon" href="./icons/lab-32.png">
+  <link rel="stylesheet" href="./guide.css">
+</head>
+<body>
+  <a class="skip" href="#start">Skip to the first tutorial</a>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="#start"><img src="./icons/lab-128.png" width="36" height="36" alt="">Auth Token Lab</a>
+      <span class="kicker">Guide &amp; tutorials</span>
+      <span class="offline">Works offline</span>
+    </div>
+  </header>
+  <div class="wrap layout">
+    <nav aria-label="On this page">
+      <strong>On this page</strong>
+      <a href="#start">First token check</a>
+      <a href="#inspect">Read a test token</a>
+      <a href="#apis">Manage multiple APIs</a>
+      <a href="#time">Test expiry and HTTP</a>
+      <a href="#storage">Explore storage</a>
+      <a href="#results">History and export</a>
+      <a href="#labs">Labs features</a>
+      <a href="#help">Common questions</a>
+    </nav>
+    <main>
+      <section id="start">
+        <div class="hero">
+          <div class="intro">
+            <span class="kicker">Quick start · 2 minutes</span>
+            <h1>When does a token expire?</h1>
+            <p>Read the permissions in a sample JWT and test the exact second it expires. No sign-in or API required.</p>
+            <a class="button" href="./popup.html#example" target="_blank" rel="noopener noreferrer">Try example JWT <span aria-hidden="true">↗</span></a>
+            <small>Opens a separate tab with synthetic data.</small>
+          </div>
+          <div class="sample">
+            <div class="pair"><b>Example JWT</b><span>Sample</span></div>
+            <dl>
+              <dt>Role</dt><dd>viewer</dd>
+              <dt>Permission</dt><dd>reports:download</dd>
+              <dt>Lifetime</dt><dd>30 min</dd>
+            </dl>
+            <div class="progress" aria-hidden="true"></div>
+            <div class="pair"><small>At launch</small><b>20 min left</b></div>
+          </div>
+        </div>
+        <ol class="steps">
+          <li><b>Find the permission.</b> In the example tab, check <strong>Permissions &amp; metadata</strong>. The token declares <code>reports:download</code>. Only the server can confirm access.</li>
+          <li><b>Start the simulation.</b> Expand <strong>Time claims</strong> to see the issue and expiry times. Choose <strong>Simulate expiry</strong>. Only the time fields move to the simulator.</li>
+          <li><b>Check the boundary.</b> Click <strong>exp − 1s</strong> for <code>IN_WINDOW</code>. Then click <strong>At exp</strong> for <code>EXPIRED</code>. The original token has not changed.</li>
+        </ol>
+        <aside><b>Pin the extension for later.</b> In Chrome, open the Extensions menu and pin Auth Token Lab. Use the flask icon on a QA page for API detection. Choose <strong>Guide</strong> to reopen this page.</aside>
+      </section>
+      <section id="inspect">
+        <h2>Read a test token</h2>
+        <p>Open <strong>Tokens → Inspect token</strong>, paste a synthetic sample with or without one <code>Bearer</code> prefix, then choose <strong>Inspect</strong>. You can skip API assignment. Leaving this view clears the sample.</p>
+        <dl class="reference">
+          <dt>Permissions &amp; metadata</dt>
+          <dd>Shows selected JWT fields such as roles, scopes, permissions, issuer, audience, type and algorithm. The lab decodes these fields locally. It cannot verify signatures, decrypt JWE or infer access from opaque values.</dd>
+          <dt>Reveal</dt>
+          <dd>Shows the value for ten seconds. Switching windows hides the value and closes the permissions panel.</dd>
+          <dt>Copy token</dt>
+          <dd>Copies the value alone. Use this when your test client adds its own Bearer prefix.</dd>
+          <dt>Copy with Bearer</dt>
+          <dd>Includes a single prefix. Check which format your test client expects before pasting. Copies can remain in clipboard history.</dd>
+        </dl>
+      </section>
+      <section id="apis">
+        <h2>Manage multiple APIs</h2>
+        <p>Use Demo to see how three services can share two tokens. You can try it without interrupting an existing workspace.</p>
+        <a class="button secondary" href="./popup.html#demo" target="_blank" rel="noopener noreferrer">Open Demo <span aria-hidden="true">↗</span></a>
+        <div class="mapping">
+          <div><span>Session A · Shared</span><strong>Web API + Management API</strong></div>
+          <div><span>Session B</span><strong>Reports API</strong></div>
+        </div>
+        <p>On Session A, expand <strong>Used by</strong>. Choose <strong>Change Management API → Only Management API</strong>, enter <code>TEST_C</code> and choose <strong>Replace assignment</strong>. Check that Management API now uses C, Web API still uses A and Reports API still uses B.</p>
+        <h3>On your QA site</h3>
+        <p>Exercise the page, then open the extension from the toolbar. It groups recent requests by origin and recognized API paths. It never reads authorization headers. A service name alone cannot tell you which token it uses.</p>
+        <dl class="reference">
+          <dt>Detected · Candidate · 1 request</dt>
+          <dd>One request appeared in the snapshot. Its path did not match a naming rule. Unrecognized paths from the same origin share a group. Use <strong>Rename</strong> or <strong>Add service alias</strong> to label the services yourself.</dd>
+          <dt>Known prefix</dt>
+          <dd>A path matched a rule such as <code>/api/web</code> or <code>/api/management</code>. Confirm the suggested name before assigning a sample.</dd>
+          <dt>Assign test token</dt>
+          <dd>Preselects this service for a local token assignment. Use <strong>Add token</strong> to select several services at once. The sample stays in this session and does not change site requests.</dd>
+          <dt>Refresh APIs</dt>
+          <dd>Reads the available resource timing entries again. Existing tokens keep their original expiry.</dd>
+          <dt>Pause and Resume</dt>
+          <dd>Pause freezes the list and blocks assignments while token clocks continue. Resume checks the page again.</dd>
+          <dt>Stop</dt>
+          <dd>Ends detection and removes services, aliases and assigned tokens. Reopen the toolbar popup to start detection again.</dd>
+        </dl>
+      </section>
+      <section id="time">
+        <h2>Test expiry and HTTP</h2>
+        <p>Choose <strong>Simulator → Time → 60 seconds</strong>. The clock starts at T0. In this example the token becomes usable five seconds later and expires at exactly 60 seconds.</p>
+        <figure>
+          <figcaption>60-second example</figcaption>
+          <div class="timeline">
+            <div><b>T+0 s</b><span>Test starts</span></div>
+            <div><b>T+5 s</b><span>Usable from nbf</span></div>
+            <div><b>T+59 s</b><span>Still in window</span></div>
+            <div><b>T+60 s</b><span>Expired at exp</span></div>
+          </div>
+        </figure>
+        <p><strong>iat</strong> is the issue time and usually sets T0 for a copied token. Without it, look at <strong>Test start</strong> for the reference the simulator used. <strong>nbf</strong> means “not before”. <strong>exp</strong> is the first instant the token is expired.</p>
+        <p><strong>TTL</strong> is the declared lifetime from issue to expiry. The countdown measures time left now. In <strong>Settings</strong> you can set an expected TTL, an expiry warning and the theme.</p>
+        <p>For HTTP tests, select <strong>Simulator → HTTP</strong>, choose a preset and click <strong>Run sequence</strong>. Results are simulated. A 401 alone cannot prove expiry and a 403 alone cannot establish the cause.</p>
+      </section>
+      <section id="storage">
+        <h2>Explore storage</h2>
+        <p>In the Demo tab choose <strong>Storage → Cookies</strong> and open a <code>qa_session</code> row. Compare its path and expiry with the linked token. Look at <strong>Local</strong> and <strong>Session</strong> for sample storage keys.</p>
+        <aside><strong>Switch to Demo</strong> replaces the current tokens, assignments and history after confirmation. The examples never read or change the site’s cookies or storage.</aside>
+      </section>
+      <section id="results">
+        <h2>History and export</h2>
+        <p>After a simulation, check <strong>History</strong> for the order of local actions. Open <strong>Export</strong>, review the JSON or prompt preview, then copy it if needed. A change or a 60-second timeout requires a new preview.</p>
+        <p>Raw tokens and permission details stay out of these records. <strong>Clear history</strong> removes the event log. <strong>Clear session</strong> discards the session. Clear your clipboard separately.</p>
+      </section>
+      <section id="labs">
+        <span class="kicker">Experimental build only</span>
+        <h2>Labs features</h2>
+        <p>Look for <strong>Experimental</strong> in the extension footer. These three tabs are available in the Labs package.</p>
+        <dl class="reference">
+          <dt>Compare</dt>
+          <dd>Capture a baseline before changing a sample, then compare the results. The Demo refresh exercise helps you compare shared and independent sessions.</dd>
+          <dt>Inject</dt>
+          <dd>In Demo, choose a change such as removing a sample cookie. Use <strong>Preview → Confirm</strong> to apply it and <strong>Restore</strong> to undo it while the state still matches. Only the synthetic fixture changes.</dd>
+          <dt>Generate tests</dt>
+          <dd>Select cases, review the expected outcomes and confirm edits. Preview JSON, Markdown, a prompt or a Playwright draft. Adapt the draft to your project’s fixtures and assertions before running it.</dd>
+        </dl>
+      </section>
+      <section id="help">
+        <h2>Common questions</h2>
+        <details>
+          <summary>Why is my API missing?</summary>
+          <p>Use the toolbar on an HTTP or HTTPS page you can test. Trigger a request, then choose <strong>Refresh APIs</strong>. Restricted pages, requests inside frames and entries cleared from the timeline may be unavailable. A manual workspace has no tab detection.</p>
+        </details>
+        <details>
+          <summary>Why are some permissions missing?</summary>
+          <p>Issuers use different claim names. The viewer supports selected fields and limits long or sensitive-looking entries. A missing permission here leaves actual access unknown.</p>
+        </details>
+        <details>
+          <summary>How can I keep a session open?</summary>
+          <p>Before you start, choose <strong>Taller window ↗</strong> for a separate manual workspace. It starts empty and stays open when you switch tabs. Closing the toolbar popup clears its own session. The <strong>?</strong> quick guide stays inside the popup.</p>
+        </details>
+        <details>
+          <summary>Why didn’t the guide open after an update?</summary>
+          <p>The automatic welcome tab appears only on first installation. Click <strong>Guide</strong> or <strong>? → Open guide</strong> to come back anytime.</p>
+        </details>
+      </section>
+      <footer><span>Auth Token Lab · Offline guide</span><a href="#start">Back to top ↑</a></footer>
+    </main>
+  </div>
+</body>
+</html>

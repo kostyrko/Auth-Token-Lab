@@ -1,12 +1,21 @@
 import type { Session, TestSessions } from "../../application/test-sessions";
+import type { TokenFacts } from "../../domain/token-summary";
 import type { CopyFormat } from "../../platform/browser/ephemeral-values";
+import { accessView } from "./access";
 import { btn, el, type UI } from "./ui";
 
 // Scope all actions and the pending write to just this rendering of one card.
-export function tokenActions(card: HTMLElement, session: Session, sessions: TestSessions, ui: UI) {
+export function tokenActions(
+  card: HTMLElement,
+  session: Pick<Session, "id" | "source">,
+  sessions: Pick<TestSessions, "revealForView" | "copyAs">,
+  ui: UI,
+  facts: TokenFacts,
+  inspect = false,
+) {
   const revision = ui.revision;
   let active = true;
-  const current = () => active && card.isConnected && revision === ui.revision;
+  const current = () => active && card.isConnected && (inspect || revision === ui.revision);
   const row = el("div", "", "token-value");
   const masked = "••••••••";
   const value = el("code", masked);
@@ -35,10 +44,8 @@ export function tokenActions(card: HTMLElement, session: Session, sessions: Test
     value.removeAttribute("tabindex");
     reveal.textContent = "Reveal";
   }
-  window.addEventListener("blur", hide);
-  document.addEventListener("visibilitychange", hide);
-  row.append(value);
-  if (session.source === "Manual") row.append(reveal);
+  reveal.title = "Show the test token for 10 seconds. Leaving the view hides it sooner.";
+  row.append(value, reveal);
 
   const actions = el("div", "", "token-copy");
   const raw = btn("Copy token", () => copy("raw"), "primary");
@@ -59,12 +66,48 @@ export function tokenActions(card: HTMLElement, session: Session, sessions: Test
           : "Clipboard blocked",
       );
   }
+  raw.title = "Copy the value alone for a field that supplies its own Bearer prefix.";
+  bearer.title = "Copy the value with one Bearer prefix.";
   actions.append(raw, bearer);
   card.append(row, actions);
+  const details = el("details", "", "access");
+  const content = el("div");
+  function display() {
+    content.replaceChildren();
+    if (!current() || !details.open) return;
+    const token = sessions.revealForView(session.id);
+    if (token) content.append(accessView(token));
+  }
+  if (facts.kind === "JWT") {
+    const label = el("summary", "Permissions & metadata");
+    label.title = "Decode selected JWT fields locally. A server may enforce different permissions.";
+    details.append(label, content);
+    details.ontoggle = display;
+    card.append(details);
+    details.open = inspect;
+  } else if (facts.kind === "JWE" || facts.kind === "Opaque") {
+    card.append(
+      el(
+        "p",
+        facts.kind === "JWE"
+          ? "This token is encrypted. The lab cannot read its claims or decrypt it."
+          : "This value has no readable JWT payload. Permissions and expiry cannot be inferred.",
+        "small muted",
+      ),
+    );
+  }
+  function conceal() {
+    hide();
+    details.open = false;
+    content.replaceChildren();
+  }
+  window.addEventListener("blur", conceal);
+  document.addEventListener("visibilitychange", conceal);
   return () => {
     active = false;
-    hide();
-    window.removeEventListener("blur", hide);
-    document.removeEventListener("visibilitychange", hide);
+    details.ontoggle = null;
+    conceal();
+    window.removeEventListener("blur", conceal);
+    document.removeEventListener("visibilitychange", conceal);
   };
 }

@@ -29,7 +29,8 @@
 }
 
 .token-value code {
-  max-height: 84px;
+  max-height: 136px;
+  font-size: 14px;
   overflow: auto;
   user-select: all;
   flex: 1;
@@ -45,7 +46,37 @@
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: 5px 8px;
-  font-size: 12px;
+  font-size: 0.92rem;
+}
+.access-claims {
+  margin-top: 8px;
+}
+.access-claims dl {
+  margin: 0;
+}
+.access-claims dl + dl {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.claim-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.claim-chip {
+  background: var(--tint);
+  color: var(--accent);
+  padding: 2px 6px;
+  border-radius: 5px;
+  font:
+    0.9rem / 1.4 ui-monospace,
+    monospace;
+}
+.inspector .danger:empty {
+  display: none;
+}
+.inspector .actions button {
+  flex: 1 1 auto;
 }
 .claim-list dd {
   margin: 0;
@@ -56,7 +87,7 @@
 }
 
 .token-clock {
-  font-size: 12px;
+  font-size: 0.93rem;
   font-variant-numeric: tabular-nums;
 }
 

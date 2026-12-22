@@ -74,8 +74,9 @@ export function createTokens(): TokenPanel {
           if (!id) document.querySelector<HTMLButtonElement>(".session-toolbar .primary")?.focus();
         });
       }
+      const blocked = ui.assignmentBlock?.();
       const add = btn("Add token", () => edit(null), "primary");
-      add.disabled = !ui.services.length;
+      add.disabled = !ui.services.length || !!blocked;
       const current = sessions.list();
       if (!current.some((token) => token.id === selectedToken))
         selectedToken = current[0]?.id ?? null;
@@ -106,9 +107,31 @@ export function createTokens(): TokenPanel {
           toolbar.append(picker);
         } else toolbar.append(el("span", current.length ? "1 token" : "0 tokens", "muted"));
       }
-      if (!ui.services.length) toolbar.append(el("span", "Start with an API below", "muted"));
-      toolbar.append(add);
-      root.append(toolbar);
+      const inspect = btn(
+        "Inspect token",
+        () => ui.go("Inspect"),
+        ui.services.length ? "inspect-btn" : "inspect-btn primary",
+      );
+      inspect.title = "Read a test token locally without linking it to any API.";
+      add.title =
+        blocked ||
+        (ui.services.length
+          ? "Paste a test token and link it to selected APIs."
+          : "Add a service alias first, or use Inspect token without an API.");
+      toolbar.append(inspect, add);
+      if (!ui.services.length) {
+        const empty = el("section", "", "stack card empty");
+        empty.append(
+          el("h2", "No test sessions"),
+          el(
+            "p",
+            "Inspect a test token now, or add a service below to link a token to an API.",
+            "muted",
+          ),
+          toolbar,
+        );
+        root.append(empty);
+      } else root.append(toolbar);
       for (const session of current) {
         const card = el("section", "", "card stack token-card");
         const services = ui.services.filter((s) => session.services.includes(s.id));
@@ -138,7 +161,7 @@ export function createTokens(): TokenPanel {
         clocks.set(session.id, tokenClock(card, session.id, facts));
         root.append(card);
         if (!expanded) continue;
-        closeActions = tokenActions(card, session, sessions, ui);
+        closeActions = tokenActions(card, session, sessions, ui, facts);
         appendClaims(card, facts, ui.expectedTtl);
         card.append(
           btn("Simulate", () => {
@@ -158,8 +181,11 @@ export function createTokens(): TokenPanel {
         );
         for (const service of services) {
           const actions = el("div", "", "actions");
+          const change = btn(`Change ${service.name}`, () => edit(service.id));
+          change.disabled = !!blocked;
+          if (blocked) change.title = blocked;
           actions.append(
-            btn(`Change ${service.name}`, () => edit(service.id)),
+            change,
             btn(`Detach ${service.name}`, () => {
               sessions.detach(session.id, [service.id]);
               ui.changed();
@@ -172,7 +198,7 @@ export function createTokens(): TokenPanel {
         card.append(links);
       }
       tick();
-      if (selected && ui.services.some((s) => s.id === selected)) edit(selected);
+      if (!blocked && selected && ui.services.some((s) => s.id === selected)) edit(selected);
     },
     leave,
     summaries: () =>

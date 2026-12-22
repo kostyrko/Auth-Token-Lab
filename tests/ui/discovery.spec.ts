@@ -78,6 +78,32 @@ test("QA-17 timeout, pause and terminal stop invalidate slow replies", async ({ 
   await expect(app.getByText(/Detection stopped/)).toBeVisible();
 });
 
+test("Pause prevents dropped assignments and Stop asks before deleting samples", async ({
+  app,
+}) => {
+  await install(app);
+  await action(app, "Assign test token").first().click();
+  await app.getByLabel("Test token", { exact: true }).fill("TEST_A");
+  await action(app, "Assign").click();
+  await expect(action(app, "Reveal")).toBeVisible();
+  await action(app, "Pause").click();
+  await expect(action(app, "Add token")).toBeDisabled();
+  await expect(action(app, "Assign test token")).toBeDisabled();
+  await app.getByText("Used by", { exact: true }).click();
+  await expect(action(app, "Change Web API")).toBeDisabled();
+  await expect(action(app, "Inspect token")).toBeEnabled();
+  await action(app, "Resume").click();
+  await expect(action(app, "Add token")).toBeEnabled();
+  await action(app, "Stop").click();
+  await expect(app.getByRole("dialog")).toContainText("clear assigned tokens");
+  await action(app, "Cancel").click();
+  await expect(action(app, "Reveal")).toBeVisible();
+  await action(app, "Stop").click();
+  await action(app, "Continue").click();
+  await expect(action(app, "Reveal")).toHaveCount(0);
+  await expect(app.locator(".api-item")).toHaveCount(0);
+});
+
 test("QA-18 preserves aliases by identity and clears them across epochs", async ({ app }) => {
   await install(app);
   const items = app.locator(".api-item");

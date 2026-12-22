@@ -87,16 +87,41 @@ export function createStorage() {
   let openedAt: number | undefined;
   return {
     render(root: HTMLElement, ui: StorageUI) {
-      const view = el("section", "", "stack");
-      view.append(
-        el("strong", "Demo data only"),
-        el("p", "These examples contain metadata only. Site storage stays private.", "small muted"),
-      );
+      const view = el("section", "", ui.demo ? "stack" : "card stack");
+      view.append(el("strong", "Demo data only"));
       root.append(view);
       if (!ui.demo) {
-        if (ui.switchMode) view.append(btn("Switch to Demo", () => ui.switchMode?.(), "primary"));
+        view.append(
+          el(
+            "p",
+            "Explore sample cookies, local storage and session storage. You can compare a cookie’s expiry with its linked token.",
+          ),
+          el(
+            "p",
+            "Auth Token Lab never reads or changes this site’s cookies or storage.",
+            "small muted",
+          ),
+        );
+        if (ui.switchMode) {
+          const warning = el(
+            "p",
+            "If you confirm, this popup will clear its current tokens, assignments and history.",
+            "storage-warning",
+          );
+          warning.id = "storage-switch-warning";
+          const activate = btn("Switch to Demo", () => ui.switchMode?.(), "primary");
+          activate.setAttribute("aria-describedby", warning.id);
+          view.append(warning, activate);
+        }
         return;
       }
+      view.append(
+        el(
+          "p",
+          "Open a sample key to see where it applies. For cookies, you can also check expiry.",
+          "small muted",
+        ),
+      );
 
       openedAt ??= Math.floor(Date.now() / 1000);
       const rows = storageFixtures(ui.meta(), openedAt);

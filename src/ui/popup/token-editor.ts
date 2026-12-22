@@ -1,5 +1,35 @@
 import type { TestSessions } from "../../application/test-sessions";
+import type { InputError } from "../../platform/browser/ephemeral-values";
 import { btn, el, type UI } from "./ui";
+
+type EditorError = InputError | "SELECT_SERVICE" | "UNKNOWN_SESSION" | "History full";
+export const inputMessages: Record<EditorError, string> = {
+  EMPTY_TOKEN: "Paste a test token first.",
+  INVALID_CHARACTERS: "Use one line without spaces inside the token.",
+  MULTIPLE_PREFIXES: "Keep at most one Bearer prefix.",
+  TOKEN_TOO_LONG: "The sample exceeds the 16 KiB limit.",
+  SELECT_SERVICE: "Select at least one API for this token.",
+  UNKNOWN_SESSION: "The selected session is no longer available.",
+  "History full": "Clear history before assigning another token.",
+};
+
+export function testTokenInput(onInvalid: () => void) {
+  const input = el("input");
+  input.type = "password";
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.autocapitalize = "off";
+  input.placeholder = "Value or Bearer + value";
+  // A password control would silently strip line breaks on paste.
+  input.addEventListener("paste", (event) => {
+    if (/[\r\n]/.test(event.clipboardData?.getData("text/plain") ?? "")) {
+      event.preventDefault();
+      onInvalid();
+    }
+  });
+  input.addEventListener("drop", (event) => event.preventDefault());
+  return input;
+}
 
 export function tokenEditor(
   root: HTMLElement,
@@ -27,7 +57,7 @@ export function tokenEditor(
   const title = el("h3", "Add test token");
   const info = el(
     "p",
-    "Use synthetic test data only. This popup keeps it in memory until you clear it or close the popup.",
+    "Paste a test token and select the APIs that use it. This link is local. It won’t sign you in or change requests.",
     "small muted",
   );
   panel.append(title, info);
@@ -58,30 +88,18 @@ export function tokenEditor(
   }
 
   const label = el("label", "Test token", "field");
-  const input = el("input");
-  input.type = "password";
-  input.autocomplete = "off";
-  input.spellcheck = false;
-  input.autocapitalize = "off";
-  input.placeholder = "Value or Bearer + value";
+  const input = testTokenInput(() => fail("INVALID_CHARACTERS"));
+
   label.append(input);
   const errors = el("p", "", "danger small");
   errors.setAttribute("role", "alert");
-  const fail = (code: string) => {
+  const fail = (code: EditorError) => {
     input.value = "";
-    errors.textContent = code;
+    errors.textContent = inputMessages[code];
     ui.audit("INVALID_TOKEN", "Manual");
     if (existing.value) existing.focus();
     else input.focus();
   };
-  // Password controls normally remove line breaks. Reject them before sanitization.
-  input.addEventListener("paste", (event) => {
-    if (/[\r\n]/.test(event.clipboardData?.getData("text/plain") ?? "")) {
-      event.preventDefault();
-      fail("INVALID_CHARACTERS");
-    }
-  });
-  input.addEventListener("drop", (event) => event.preventDefault());
   let active = true;
   const cancel = () => {
     if (!active) return;

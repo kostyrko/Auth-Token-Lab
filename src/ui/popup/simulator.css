@@ -12,9 +12,37 @@
 .simulation .sim-steps {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+.simulation .sim-steps strong {
+  grid-column: 1 / -1;
+}
+.sim-origin {
+  display: grid;
+  gap: 4px;
+}
+.sim-guide summary {
+  color: var(--accent);
+}
+.sim-guide dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 10px;
+  margin: 8px 0;
+}
+.sim-guide dt {
+  font-weight: 600;
+}
+.sim-guide dd {
+  margin: 0;
+}
+.sim-guide p + p {
+  margin-top: 6px;
+}
 .simulation .field,
 .simulation .card {
   min-width: 0;
+}
+.simulation .field {
+  gap: 4px;
 }
 .simulation .field :is(select, input) {
   width: 100%;
@@ -22,7 +50,6 @@
 }
 .simulation .sim-steps button {
   padding-inline: 3px;
-  font-size: 0.8rem;
 }
 .simulation .sim-steps [aria-pressed="true"] {
   border-color: var(--accent);

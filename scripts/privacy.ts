@@ -48,6 +48,7 @@ function expectedManifest(version: string) {
     name: "Auth Token Lab",
     version,
     minimum_chrome_version: "106",
+    background: { service_worker: "install.js" },
     action: {
       default_title: "Auth Token Lab",
       default_popup: "popup.html",
@@ -112,6 +113,39 @@ function safeScript(text: string): boolean {
       case "TemplateElement":
         if (remote.test(node.value.cooked ?? node.value.raw)) return false;
         break;
+      case "CallExpression": {
+        const target = node.callee;
+        if (
+          target.type !== "MemberExpression" ||
+          target.object.type !== "Identifier" ||
+          target.object.name !== "window" ||
+          memberKey(target) !== "open"
+        )
+          break;
+        // Both destinations are fixed. Vite can emit static templates.
+        const approved = [
+          ["popup.html#workspace", "_blank", "popup,noopener,noreferrer,width=540,height=750"],
+          ["guide.html", "_blank", "noopener,noreferrer"],
+        ];
+        return (
+          !target.computed &&
+          !target.optional &&
+          !node.optional &&
+          approved.some(
+            (args) =>
+              node.arguments.length === args.length &&
+              node.arguments.every((arg, index) => {
+                if (arg.type === "Literal") return arg.value === args[index];
+                return (
+                  arg.type === "TemplateLiteral" &&
+                  arg.expressions.length === 0 &&
+                  arg.quasis.length === 1 &&
+                  arg.quasis[0]?.value.cooked === args[index]
+                );
+              }),
+          )
+        );
+      }
       case "MemberExpression": {
         const owner =
           node.object.type === "Identifier"
@@ -168,7 +202,10 @@ function safeMarkup(html: string, js: string, css: string) {
   const script = `<script type="module" crossorigin src="./assets/${js}"></script>`;
   const link = `<link rel="stylesheet" crossorigin href="./assets/${css}">`;
   if (!html.includes(script) || !html.includes(link)) return false;
-  const shell = html.replace(script, "").replace(link, "");
+  return inertMarkup(html.replace(script, "").replace(link, ""));
+}
+
+function inertMarkup(shell: string) {
   if (
     /<\s*(script|style|base|embed|object|iframe|form|frame)\b|\s(?:style|on\w+|srcset|http-equiv|action|poster|ping|xlink:href)\s*=/i.test(
       shell,
@@ -180,6 +217,31 @@ function safeMarkup(html: string, js: string, css: string) {
     "",
   );
   return !/\s(?:src|href)\s*=|(?:javascript|data):|\/\//i.test(stripped);
+}
+
+function safeGuide(html: string) {
+  const links = [
+    '<link rel="stylesheet" href="./guide.css">',
+    '<a class="button" href="./popup.html#example" target="_blank" rel="noopener noreferrer">',
+    '<a class="button secondary" href="./popup.html#demo" target="_blank" rel="noopener noreferrer">',
+  ];
+  let shell = html;
+  for (const link of links) {
+    if (!shell.includes(link)) return false;
+    shell = shell.replace(link, "");
+  }
+  if (/<\s*(input|textarea|select|svg|video|audio|source)\b/i.test(shell)) return false;
+  return inertMarkup(shell.replace(/\shref="#[a-z-]+"/g, ""));
+}
+
+// The only allowed install listener opens a fixed local URL. Keep tabs.create
+// prohibited in the popup and reject all other worker code in both packages.
+const installWorker = `chrome.runtime.onInstalled.addListener(({ reason }) => {
+  if (reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL("guide.html") });
+});`;
+
+function localStyles(css: string) {
+  return !/@import|url\s*\(|image-set\s*\(|sourceMappingURL|\/\//i.test(css);
 }
 
 type Recording = Partial<Record<"trace" | "video" | "screenshot", unknown>>;
@@ -287,7 +349,17 @@ export function auditPrivacy(
   probe("files", () => {
     directory(join(root, "public"));
     directory(join(root, "public", "icons"));
-    if (!isDeepStrictEqual(directory(dist), ["assets", "icons", "manifest.json", "popup.html"]))
+    if (
+      !isDeepStrictEqual(directory(dist), [
+        "assets",
+        "guide.css",
+        "guide.html",
+        "icons",
+        "install.js",
+        "manifest.json",
+        "popup.html",
+      ])
+    )
       return false;
     const assets = directory(join(dist, "assets"));
     const js = assets.find((name) => /^popup-[\w-]+\.js$/.test(name));
@@ -311,13 +383,15 @@ export function auditPrivacy(
       );
     });
     probe("markup", () => safeMarkup(read(join(dist, "popup.html")).toString(), js, css));
-    probe(
-      "styles",
-      () =>
-        !/@import|url\s*\(|image-set\s*\(|sourceMappingURL|\/\//i.test(
-          read(join(dist, "assets", css)).toString(),
-        ),
-    );
+    function bundled(name: string) {
+      const built = read(join(dist, name));
+      if (!built.equals(read(join(root, "public", name)))) throw new Error();
+      return built.toString();
+    }
+    probe("markup", () => safeGuide(bundled("guide.html")));
+    probe("styles", () => localStyles(bundled("guide.css")));
+    probe("styles", () => localStyles(read(join(dist, "assets", css)).toString()));
+    probe("script", () => bundled("install.js").trim().replaceAll("\r\n", "\n") === installWorker);
     probe("script", () => safeScript(read(join(dist, "assets", js)).toString()));
     return true;
   });

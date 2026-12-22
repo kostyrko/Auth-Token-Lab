@@ -1,3 +1,7 @@
+.storage-warning {
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--warn);
+}
 .storage-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

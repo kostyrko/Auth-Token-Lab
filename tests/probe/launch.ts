@@ -8,6 +8,8 @@ import { startFixtures } from "../fixtures/server.ts";
 const directory = mkdtempSync(join(tmpdir(), "atl-proof-"));
 const source = (name: string) => readFileSync(new URL(name, import.meta.url), "utf8");
 const manifest = JSON.parse(source("../../public/manifest.json"));
+// This isolated discovery probe packages only its own popup.
+delete manifest.background;
 delete manifest.icons;
 delete manifest.action.default_icon;
 manifest.permissions = ["activeTab", "scripting"];

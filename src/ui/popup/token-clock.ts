@@ -3,14 +3,24 @@ import type { inspectTime, TokenFacts } from "../../domain/token-summary";
 import { utc } from "./token-claims";
 import { el } from "./ui";
 
-export function tokenClock(card: HTMLElement, id: string, facts: TokenFacts) {
+const explanations = {
+  IN_WINDOW: "Inside the declared time window. Server access has not been checked.",
+  NOT_YET: "The token’s start time (nbf) is still in the future.",
+  EXPIRED: "The token has reached its expiry time (exp).",
+  UNKNOWN: "There is no expiry time (exp) to check.",
+  INVALID_INPUT: "This token has invalid time fields.",
+};
+export function tokenClock(card: HTMLElement, id: string | null, facts: TokenFacts) {
   const area = el("div", "", "token-clock");
   const line = el("div", "", "row");
   const status = el("strong");
   const remaining = el("span");
   const warning = el("span", "Expiring soon", "warning");
   const progress = el("progress");
-  progress.setAttribute("aria-label", `Remaining lifetime of session ${id}`);
+  progress.setAttribute(
+    "aria-label",
+    id ? `Remaining lifetime of session ${id}` : "Remaining lifetime of inspected token",
+  );
   line.append(status, remaining, warning);
   area.append(line, progress);
   if (facts.dates.exp !== undefined)
@@ -18,6 +28,7 @@ export function tokenClock(card: HTMLElement, id: string, facts: TokenFacts) {
   if (facts.parseStatus === "UNVERIFIED" || facts.parseStatus === "FIXTURE") card.append(area);
   return (result: ReturnType<typeof inspectTime>, warn: boolean) => {
     status.textContent = result.status;
+    status.title = explanations[result.status];
     status.className =
       result.status === "IN_WINDOW" ? "good" : result.status === "EXPIRED" ? "danger" : "muted";
     remaining.textContent = result.status === "EXPIRED" ? "" : remainingText(result.remaining);

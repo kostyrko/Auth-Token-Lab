@@ -23,7 +23,7 @@
 }
 .history-entry code {
   color: var(--accent);
-  font-size: 12px;
+  font-size: 0.9rem;
   overflow-wrap: anywhere;
 }
 .history-entry small {

@@ -55,9 +55,9 @@ test("QA-19 · normalize one prefix, reject ambiguous inputs and preserve exactl
   await start(app, "Web");
   const input = field(app);
   for (const [sample, error] of [
-    ["  ", "EMPTY_TOKEN"],
-    ["Bearer bearer TEST_A", "MULTIPLE_PREFIXES"],
-    [`${limit}x`, "TOKEN_TOO_LONG"],
+    ["  ", "Paste a test token first."],
+    ["Bearer bearer TEST_A", "Keep at most one Bearer prefix."],
+    [`${limit}x`, "The sample exceeds the 16 KiB limit."],
   ] as const) {
     await input.fill(sample);
     await action(app, "Assign").click();
@@ -69,7 +69,9 @@ test("QA-19 · normalize one prefix, reject ambiguous inputs and preserve exactl
     data.setData("text/plain", "TEST_A\r\nTEST_B");
     node.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, cancelable: true }));
   });
-  await expect(app.getByText("INVALID_CHARACTERS", { exact: true })).toBeVisible();
+  await expect(
+    app.getByText("Use one line without spaces inside the token.", { exact: true }),
+  ).toBeVisible();
   await input.fill("TEST_CANCEL");
   await action(app, "Cancel").click();
   await start(app, "Web");
@@ -105,7 +107,9 @@ test("QA-20 · separate unknown expiry from malformed data and ignore HTML in cl
   await start(app, "Archive");
   await field(app).fill(synthetic("x".repeat(12 * 1024 + 1)));
   await action(app, "Assign").click();
-  await expect(app.getByText("TOKEN_TOO_LONG", { exact: true })).toBeVisible();
+  await expect(
+    app.getByText("The sample exceeds the 16 KiB limit.", { exact: true }),
+  ).toBeVisible();
   await field(app).fill(synthetic("<strong>FOREIGN_MARKER</strong>"));
   await action(app, "Assign").click();
   const last = card(app, "D");

@@ -10,6 +10,7 @@ describe("extension package", () => {
       name: "Auth Token Lab",
       version,
       minimum_chrome_version: "106",
+      background: { service_worker: "install.js" },
       action: {
         default_title: "Auth Token Lab",
         default_popup: "popup.html",
