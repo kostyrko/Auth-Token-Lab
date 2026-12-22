@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{title}} · Auth Token Lab</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --paper: #fff;
+        --surface: #f5f8fb;
+        --text: #142231;
+        --muted: #546478;
+        --line: #dde4ec;
+        --accent: #006d80;
+        --tint: #e0f6f8;
+        background: var(--surface);
+        color: var(--text);
+        font: 0.9375rem/1.5 system-ui, sans-serif;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --paper: #181d26;
+          --surface: #0e1117;
+          --text: #f0f3f8;
+          --muted: #a8b5c7;
+          --line: #343c4a;
+          --accent: #45daee;
+          --tint: #12363f;
+        }
+      }
+
+      body { max-width: 820px; margin: auto; padding: clamp(16px, 5vw, 56px); }
+      header, nav, dl, ol, aside { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      header { font-size: 1.1rem; font-weight: 650; letter-spacing: -0.02em; }
+      header span { color: var(--muted); font-weight: 450; }
+      svg { background: linear-gradient(135deg, #75f3d2, #42d7ef, #8199ff); border-radius: 9px; }
+      nav { margin: 20px 0; gap: 4px; }
+      a, button { padding: 8px 12px; border-radius: 7px; font: inherit; font-weight: 600; }
+      a { color: var(--muted); text-decoration: none; }
+      a:hover { background: var(--paper); color: var(--text); }
+      a[aria-current="page"] { color: var(--accent); background: var(--tint); }
+      :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      main { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; }
+      section, aside { padding: clamp(16px, 3vw, 28px); }
+      h1 { margin: 0; font-size: 1.65rem; line-height: 1.25; letter-spacing: -0.035em; }
+      #status { color: var(--accent); font-weight: 600; margin: 6px 0 0; }
+      dl { margin: 24px 0 0; gap: 14px 36px; }
+      dt, p { color: var(--muted); }
+      dd { margin: 0; font-size: 1.7rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+      h2 { font-size: 1rem; margin: 20px 0 8px; }
+      ol { padding: 0; margin: 0; list-style: none; }
+      ol:empty::before { content: "No completed steps"; color: var(--muted); }
+      li { background: var(--surface); padding: 6px 10px; border-radius: 6px; font: 0.9rem/1.5 monospace; }
+      aside { border-top: 1px solid var(--line); gap: 12px 20px; }
+      body:not([data-variant="a"]) aside { display: none; }
+      aside p { flex: 1 1 230px; margin: 0; }
+      button { background: var(--accent); color: var(--paper); border: 0; cursor: pointer; }
+      button:disabled { background: var(--surface); color: var(--muted); cursor: default; }
+      button:enabled:hover { filter: brightness(1.1); }
+    </style>
+  </head>
+  <body data-variant="{{variant}}">
+    <header>
+      <svg width="32" height="32" viewBox="0 0 40 40" fill="#082637" aria-hidden="true">
+        <title>Lab flask</title>
+        <path d="M15 8.5h10M16.8 9v7L9.5 28a2.5 2.5 0 0 0 2.3 3.5h16.4a2.5 2.5 0 0 0 2.3-3.5l-7.3-12V9"
+          fill="none" stroke="#082637" stroke-width="2.7" stroke-linecap="round" />
+        <path d="M15 23c3-2.5 7 2.3 10 0l3.4 6H11.6Z" />
+        <circle cx="20" cy="19" r="1.5" />
+        <circle cx="29.5" cy="13" r="1.9" />
+      </svg>
+      Auth Token Lab <span>Local fixtures</span>
+    </header>
+    <nav aria-label="Scenarios">
+      <a href="/a">Fixture A</a>
+      <a href="/b">Fixture B</a>
+      <a href="/pilot-x">Pilot X</a>
+      <a href="/pilot-y">Pilot Y</a>
+      <a href="/redirect">Redirect</a>
+      <a href="/empty">Empty</a>
+      <a href="/cleared">Cleared</a>
+      <a href="/limit">Limit</a>
+    </nav>
+    <main>
+      <section>
+        <h1>{{title}}</h1>
+        <p id="status" role="status">Running</p>
+        <dl>
+          <div>
+            <dt>Completed steps</dt>
+            <dd id="count">0</dd>
+          </div>
+          <div>
+            <dt>Top-frame resource entries</dt>
+            <dd id="timings">0</dd>
+          </div>
+        </dl>
+        <h2>Step log</h2>
+        <ol id="steps"></ol>
+      </section>
+      <aside>
+        <button id="arm" type="button" data-delay="{{delay}}" disabled>Schedule A6 in {{delay}}s</button>
+        <p>Schedule A6 before opening the toolbar popup. Keep it open while the page runs the step.</p>
+      </aside>
+    </main>
+    <script type="module" src="/run/{{variant}}.js"></script>
+  </body>
+</html>

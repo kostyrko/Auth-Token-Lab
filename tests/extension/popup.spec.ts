@@ -26,7 +26,12 @@ test("loads the unpacked MV3 popup offline without a service worker", async ({ h
 
     await test.step("check the size Chrome gives the toolbar popup", async () => {
       // An extension page in a normal tab does not exercise Chrome's popup sizing.
-      await tab.evaluate(() => chrome.action.openPopup());
+      await tab.bringToFront();
+      await tab.evaluate(async () => {
+        const { id } = await chrome.windows.getCurrent();
+        if (id === undefined) throw new Error("Missing test browser window");
+        await chrome.action.openPopup({ windowId: id });
+      });
       await expect
         .poll(() =>
           tab.evaluate(() => {

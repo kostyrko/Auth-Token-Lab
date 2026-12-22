@@ -10,10 +10,12 @@
   "scripts": {
     "check": "tsc --noEmit && biome check .",
     "build": "vite build && node scripts/check-build.ts",
+    "fixtures": "node scripts/fixtures.ts",
+    "test:fixtures": "playwright test --project=fixtures",
     "test:unit": "vitest run tests/unit",
     "test:ui": "playwright test --project=ui",
     "test:extension": "playwright test --project=extension",
-    "test": "npm run check && npm run build && npm run test:unit && npm run test:ui && npm run test:extension"
+    "test": "npm run check && npm run build && npm run test:unit && npm run test:ui && npm run test:fixtures && npm run test:extension"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

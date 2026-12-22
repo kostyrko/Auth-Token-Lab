@@ -31,13 +31,14 @@ nonempty files. The browser only needs `dist/`. No development server is needed.
 ## Run the tests
 
 After installing Chromium, `npm test` runs the checks, builds the extension
-and runs all three test suites. To run individual suites, build first so they
-use the current `dist/`.
+and runs all four test suites. Build first for individual package, popup and
+extension checks. The local fixture suite runs independently of `dist/`.
 
 | Command                              | Coverage                                                                                                                                    |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run test:unit`                  | Vitest checks the manifest, permission set and CSP. A copy with a missing popup must fail validation. The original package must still pass. |
 | `npm run test:ui`                    | Playwright renders the built HTML from a temporary loopback server at 440 and 320 px in light and dark modes.                               |
+| `npm run test:fixtures`              | Compares local applications A and B against a handwritten map and checks pilot, navigation, redirect and buffer cases.                      |
 | `npm run test:extension`             | Playwright loads the unpacked build in a new temporary Chromium profile in headless mode.                                                   |
 | `npm run test:extension -- --headed` | Runs the same extension test with a visible browser window.                                                                                 |
 
@@ -52,6 +53,23 @@ without extra permissions or a service worker. It closes the profile afterwards.
 The toolbar click and dismissal behavior have a separate manual check below.
 See [Playwright's extension guide](https://playwright.dev/docs/chrome-extensions)
 for the browser and persistent profile setup.
+
+## Run the local QA applications
+
+Run `npm run fixtures` from the repository root after `npm ci`. Open the
+printed **Fixture A** or **Fixture B** link in a clean browser profile.
+Each run binds local ports on `127.0.0.1`. Stop the servers with Ctrl+C.
+
+- **A** runs five steps in sequence. When **Ready after A5** appears, click
+  **Schedule A6 in 15s** before opening the popup. The page makes one more
+  request while the popup stays open.
+- **B** runs ten steps across two ports. Nine resource entries belong to
+  the main document and one belongs to an iframe.
+
+These pages generate synthetic traffic for later detection tests. The
+extension still displays **No test sessions**. The servers and expected
+results are excluded from the extension. See the [fixture map and QA evidence](docs/qa/ATL-002.md)
+for expected groups, timing signals and additional scenarios.
 
 ## Load and check the extension in Chrome
 
