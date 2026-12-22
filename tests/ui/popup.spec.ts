@@ -30,5 +30,20 @@ for (const colorScheme of ["light", "dark"] as const) {
     }));
     expect(dimensions.width).toBeLessThanOrEqual(320);
     expect(dimensions.height).toBeLessThanOrEqual(600);
+    await page.getByRole("button", { name: "Demo", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Demo", exact: true })).toBeFocused();
+    await page.keyboard.press("Space");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByText("Demo · orion.example.test")).toBeVisible();
+    await expect(page.getByText("Web API", { exact: true }).first()).toBeVisible();
+    await page.getByRole("button", { name: "Exit Demo" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByText("Web API", { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByLabel("Theme").selectOption("Dark");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   });
 }

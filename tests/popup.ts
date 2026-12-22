@@ -20,9 +20,7 @@ export async function checkEmptyPopup(page: Page, url: string) {
   await expect(page.getByRole("heading", { name: "Auth Token Lab", level: 1 })).toBeVisible();
   await expect(page.getByRole("main").getByText("No test sessions", { exact: true })).toBeVisible();
   await expect(page.getByText(`v${packageInfo.version}`, { exact: true })).toBeVisible();
-  await expect(page.locator("button, input, select, textarea, a[href], [role=button]")).toHaveCount(
-    0,
-  );
+  await expect(page.getByRole("button", { name: "Demo", exact: true })).toBeVisible();
   await expect(page.locator("header img")).toHaveJSProperty("naturalWidth", 128);
   await expect(page.locator("header")).toHaveCSS("display", "flex");
   await expect(page.locator("script:not([src]), style, [style]")).toHaveCount(0);

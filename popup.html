@@ -1,33 +1,31 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Auth Token Lab</title>
-    <link rel="icon" href="/icons/lab-32.png" />
-    <link rel="stylesheet" href="./src/ui/popup/popup.css" />
-    <script type="module" src="./src/ui/popup/bootstrap.ts"></script>
-  </head>
-  <body>
-    <header>
-      <img src="/icons/lab-128.png" width="36" height="36" alt="" />
-      <h1>Auth Token Lab</h1>
-      <span id="version"></span>
-    </header>
-    <main>
-      <svg class="empty-art" width="116" height="72" viewBox="0 0 116 72" fill="none" aria-hidden="true">
-        <g stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-          <path stroke="var(--outline)" d="M12 38h6m-3-3v6m82-22h6m-3-3v6M88 57h4M22 18h3"/>
-          <rect x="30" y="14" width="56" height="40" rx="8" stroke="var(--outline)" fill="var(--paper)" transform="rotate(-11 58 34)"/>
-          <rect x="31" y="20" width="56" height="40" rx="8" stroke="var(--outline)" fill="var(--surface)"/>
-          <path d="M31 30h56M38 25h1m4 0h1" stroke="var(--outline)"/>
-          <g stroke="var(--accent)" stroke-width="2">
-            <circle cx="52" cy="45" r="5.5"/>
-            <path d="M57.5 45H70v3m-5-3v3"/>
-          </g>
-        </g>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Auth Token Lab</title>
+  <link rel="icon" href="/icons/lab-32.png" />
+  <link rel="stylesheet" href="./src/ui/popup/popup.css" />
+  <script type="module" src="./src/ui/popup/bootstrap.ts"></script>
+</head>
+<body>
+  <header>
+    <img src="/icons/lab-128.png" width="32" height="32" alt="" />
+    <div class="brand"><h1>Auth Token Lab</h1><span id="context"></span></div>
+    <button id="mode" type="button">Demo</button>
+    <button id="settings" type="button" aria-label="Settings" title="Settings">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M3 6h5m5 0h8M3 18h9m5 0h4"/><circle cx="10.5" cy="6" r="2.5"/><circle cx="14.5" cy="18" r="2.5"/>
       </svg>
-      <p>No test sessions</p>
-    </main>
-  </body>
+    </button>
+  </header>
+  <nav aria-label="Workspace"></nav>
+  <div id="notice" role="status" aria-live="polite"></div>
+  <main tabindex="-1"></main>
+  <footer><span id="version"></span><button type="button" id="clear" class="quiet">Clear session</button></footer>
+  <dialog aria-labelledby="question">
+    <h2 id="question">Confirm change</h2><p id="details">Only this popup will be cleared. Copies already in your clipboard will remain.</p>
+    <div class="actions"><button id="cancel" type="button" autofocus>Cancel</button><button type="button" id="continue" class="primary">Continue</button></div>
+  </dialog>
+</body>
 </html>

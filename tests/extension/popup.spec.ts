@@ -38,7 +38,7 @@ test("loads the unpacked MV3 popup offline without a service worker", async ({ h
             const [view] = chrome.extension.getViews({ type: "popup" });
             return {
               width: view?.innerWidth,
-              message: view?.document.querySelector("main p")?.textContent,
+              message: view?.document.querySelector("main .empty h2")?.textContent,
             };
           }),
         )
