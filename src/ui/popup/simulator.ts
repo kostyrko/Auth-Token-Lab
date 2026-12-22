@@ -1,5 +1,13 @@
-import { projectReport, type Report, type TimeInput, timeOutcomes } from "../../contracts/report";
+import {
+  httpOutcomes,
+  type Preset,
+  projectReport,
+  type Report,
+  type TimeInput,
+  timeOutcomes,
+} from "../../contracts/report";
 import { fixtureExpectation, maxOffset, relativeClock } from "../../domain/simulation";
+import { httpPresets, renderHttpEvents } from "./http-simulation";
 import { btn, el, type Panel, type SimulationSeed, type UI } from "./ui";
 import "./simulator.css";
 
@@ -28,6 +36,8 @@ function fixture(missing = false): TimeInput {
 
 type Simulator = Panel & { seed: (seed: SimulationSeed) => void; latest: () => Report | null };
 export function createSimulator(): Simulator {
+  let mode: "TIME" | "HTTP" = "TIME";
+  let preset: Preset = "DENIED_401";
   let clock = "fixture";
   let input = fixture();
   let targetCount = 2;
@@ -56,6 +66,8 @@ export function createSimulator(): Simulator {
     live.textContent = `Original token · ${remaining}`;
   }
   function reset(clockId: string) {
+    mode = "TIME";
+    preset = "DENIED_401";
     clock = clockId;
     input = fixture(clock === "missing");
     targetCount = 2;
@@ -85,13 +97,14 @@ export function createSimulator(): Simulator {
   }
 
   function run(ui: UI) {
-    const expected = expectation === "fixture" ? fixtureExpectation(input) : expectation || null;
+    const oracle = mode === "TIME" ? fixtureExpectation(input) : httpPresets[preset].expected;
+    const expected = expectation === "fixture" ? oracle : expectation || null;
     const result = projectReport(
       {
         version: 1,
-        kind: "TIME",
-        targets: Array.from({ length: targetCount }, (_, i) => i + 1),
-        input,
+        kind: mode,
+        targets: mode === "TIME" ? Array.from({ length: targetCount }, (_, i) => i + 1) : [1],
+        input: mode === "TIME" ? input : { preset },
         expected,
         expectedSource: expected === null ? "NONE" : expectation === "fixture" ? "FIXTURE" : "USER",
       },
@@ -125,7 +138,68 @@ export function createSimulator(): Simulator {
 
   function render(root: HTMLElement, ui: UI) {
     const body = el("div", "", "stack simulation");
+    const tabs = el("div", "", "sim-fields");
+    for (const kind of ["TIME", "HTTP"] as const) {
+      const tab = btn(
+        kind === "TIME" ? "Time" : "HTTP",
+        () => {
+          if (mode === kind) return;
+          reset("fixture");
+          mode = kind;
+          ui.changed();
+          ui.refresh();
+        },
+        mode === kind ? "primary" : "",
+      );
+      tab.setAttribute("aria-pressed", String(mode === kind));
+      tabs.append(tab);
+    }
     const card = el("section", "", "stack card");
+    const result = el("section", "", "card stack");
+    body.append(tabs, card);
+    root.append(body);
+    live = null;
+    if (mode === "HTTP") renderHttp(card, ui);
+    else renderTime(card, result, ui);
+    card.append(el("p", "Server response not observed", "muted small"));
+    if (report) {
+      renderResult(result, ui, report);
+      body.append(result);
+    }
+  }
+  function renderHttp(card: HTMLElement, ui: UI) {
+    const options: [string, string][] = Object.entries(httpPresets).map(([id, item]) => [
+      id,
+      item.name,
+    ]);
+    card.append(
+      choice("HTTP scenario", options, preset, (next) => {
+        if (!Object.hasOwn(httpPresets, next)) return;
+        preset = next as Preset;
+        expectation = "fixture";
+        report = null;
+        preview = false;
+        ui.changed();
+        ui.refresh();
+      }),
+      el("p", "Simulation · Target 1 · No network calls", "small muted"),
+      el("p", httpPresets[preset].description),
+      expectationField(ui, httpOutcomes, true),
+      btn("Run sequence", () => run(ui), "primary"),
+    );
+  }
+  function expectationField(ui: UI, values: readonly string[], allowFixture: boolean) {
+    const options: [string, string][] = [
+      ["", "No expectation"],
+      ...values.map((item): [string, string] => [item, item]),
+    ];
+    if (allowFixture) options.unshift(["fixture", "Fixture"]);
+    return choice("Expected outcome", options, expectation, (value) => {
+      expectation = value;
+      run(ui);
+    });
+  }
+  function renderTime(card: HTMLElement, result: HTMLElement, ui: UI) {
     const controls = el("div", "", "sim-fields");
     const sessions = ui.meta().summaries;
     const options: [string, string][] = [
@@ -155,28 +229,14 @@ export function createSimulator(): Simulator {
       }),
     );
     card.append(controls);
-    body.append(card);
-    root.append(body);
-    live = null;
     if (blocked) {
       card.append(el("p", source, "warning"));
       return;
     }
-    const outcomes: [string, string][] = [
-      ["", "No expectation"],
-      ...timeOutcomes.map((item): [string, string] => [item, item]),
-    ];
-    if (clock === "fixture") outcomes.unshift(["fixture", "Fixture"]);
-    controls.append(
-      choice("Expected outcome", outcomes, expectation, (value) => {
-        expectation = value;
-        run(ui);
-      }),
-    );
+    controls.append(expectationField(ui, timeOutcomes, clock === "fixture"));
     card.append(
       el("p", `${source} · ${targetCount} target${targetCount === 1 ? "" : "s"}`, "muted small"),
     );
-    const result = el("section", "", "card stack");
 
     function offset(name: string, key: keyof TimeInput) {
       const node = el("input");
@@ -249,39 +309,39 @@ export function createSimulator(): Simulator {
       card.append(live);
       tick();
     }
-    card.append(el("p", "Server response not observed", "muted small"));
-    if (report) {
-      const line = el("div", "", "row");
-      const outcome = el("strong", report.outcome, "sim-outcome");
-      outcome.dataset.testid = "simulation-outcome";
-      const verdict = el(
-        "span",
-        report.verdict,
-        `badge ${report.verdict === "FAIL" ? "danger" : report.verdict === "PASS" ? "good" : ""}`,
-      );
-      verdict.dataset.testid = "simulation-verdict";
-      line.append(outcome, verdict);
-      result.append(el("span", `Simulation · Attempt ${report.attempt}`, "small muted"), line);
-      const { expected, expectedSource } = report.scenario;
-      result.append(
-        el(
-          "p",
-          expected ? `Expected ${expected} · ${expectedSource}` : "No expected outcome",
-          "small muted",
-        ),
-      );
-      const toggle = btn(preview ? "Hide JSON" : "Preview JSON", () => {
-        preview = !preview;
-        ui.refresh();
-      });
-      toggle.setAttribute("aria-expanded", String(preview));
-      result.append(toggle);
-      if (preview) {
-        const json = el("pre", JSON.stringify(report, null, 2));
-        json.dataset.testid = "simulation-json";
-        result.append(json);
-      }
-      body.append(result);
+  }
+
+  function renderResult(result: HTMLElement, ui: UI, report: Report) {
+    const line = el("div", "", "row");
+    const outcome = el("strong", report.outcome, "sim-outcome");
+    outcome.dataset.testid = "simulation-outcome";
+    const verdict = el(
+      "span",
+      report.verdict,
+      `badge ${report.verdict === "FAIL" ? "danger" : report.verdict === "PASS" ? "good" : ""}`,
+    );
+    verdict.dataset.testid = "simulation-verdict";
+    line.append(outcome, verdict);
+    result.append(el("span", `Simulation · Attempt ${report.attempt}`, "small muted"), line);
+    if (report.scenario.kind === "HTTP") result.append(renderHttpEvents(report.events));
+    const { expected, expectedSource } = report.scenario;
+    result.append(
+      el(
+        "p",
+        expected ? `Expected ${expected} · ${expectedSource}` : "No expected outcome",
+        "small muted",
+      ),
+    );
+    const toggle = btn(preview ? "Hide JSON" : "Preview JSON", () => {
+      preview = !preview;
+      ui.refresh();
+    });
+    toggle.setAttribute("aria-expanded", String(preview));
+    result.append(toggle);
+    if (preview) {
+      const json = el("pre", JSON.stringify(report, null, 2));
+      json.dataset.testid = "simulation-json";
+      result.append(json);
     }
   }
   return {
