@@ -22,7 +22,17 @@ for (const width of [320, 440]) {
     await expect(app.locator("#api-list")).toBeFocused();
     for (const theme of ["light", "dark"] as const) {
       await app.emulateMedia({ colorScheme: theme });
-      for (const name of ["Tokens", "Storage", "History", "Simulator", "Export", "Settings"]) {
+      for (const name of [
+        "Tokens",
+        "Storage",
+        "History",
+        "Simulator",
+        "Export",
+        "Compare",
+        "Inject",
+        "Generate tests",
+        "Settings",
+      ]) {
         await action(app, name).click();
         const bounds = await app.evaluate(() => {
           const main = document.querySelector("main");

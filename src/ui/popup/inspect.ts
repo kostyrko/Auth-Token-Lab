@@ -1,8 +1,8 @@
-import { inspectTime } from "../../domain/token-summary";
 import { EphemeralValues, type InputError } from "../../platform/browser/ephemeral-values";
 import { tokenActions } from "./token-actions";
 import { appendClaims, description } from "./token-claims";
-import { tokenClock } from "./token-clock";
+import { inspectionClock } from "./token-clock";
+import { compareForm } from "./token-compare";
 import { inputMessages, testTokenInput } from "./token-editor";
 import { btn, el, type Panel, type SimulationSeed, type UI } from "./ui";
 
@@ -42,7 +42,10 @@ export function createInspector(startWithExample = false): Inspector {
     const header = el("div", "", "row");
     const back = btn("Back to tokens", () => ui.go("Tokens"), "quiet");
     header.append(el("h2", "Inspect token"), back);
-    root.append(header, card);
+    const comparison = compareForm();
+    const compareCard = el("section", "", "stack card");
+    compareCard.append(comparison.details);
+    root.append(header, card, compareCard);
     const label = el("label", "Test token", "field");
     const error = el("p", "", "danger small");
     error.setAttribute("role", "alert");
@@ -58,6 +61,7 @@ export function createInspector(startWithExample = false): Inspector {
     label.append(input);
     dispose = () => {
       input.value = "";
+      comparison.clear();
     };
     function show(sample: boolean) {
       if (!input.isConnected) return;
@@ -74,15 +78,7 @@ export function createInspector(startWithExample = false): Inspector {
       });
       header.replaceChildren(el("h2", sample ? "Example JWT" : "Token details"), back);
       card.replaceChildren(description(facts));
-      const paint = tokenClock(card, null, facts);
-      update = () => {
-        const status = inspectTime(facts, Date.now() / 1000);
-        paint(
-          status,
-          status.remaining !== null && status.remaining > 0 && status.remaining <= ui.alertLead,
-        );
-      };
-      update();
+      update = inspectionClock(card, facts, ui);
       if (facts.parseStatus === "UNVERIFIED" && facts.dates.exp !== undefined) {
         seed = { targets: [1], example: sample, ...facts.dates };
         const simulate = btn(
@@ -101,7 +97,7 @@ export function createInspector(startWithExample = false): Inspector {
         simulate.setAttribute("aria-describedby", hint.id);
         card.append(simulate, hint);
       }
-      dispose = tokenActions(
+      const release = tokenActions(
         card,
         { id, source: sample ? "Demo" : "Manual" },
         values,
@@ -109,6 +105,10 @@ export function createInspector(startWithExample = false): Inspector {
         facts,
         "inspect",
       );
+      dispose = () => {
+        release();
+        comparison.clear();
+      };
       appendClaims(card, facts, ui.expectedTtl);
       card.append(another);
       root.scrollTop = 0;
@@ -134,7 +134,7 @@ export function createInspector(startWithExample = false): Inspector {
       actions,
       el(
         "p",
-        "Use test data only. Leaving this view clears the sample. Nothing is sent to a server.",
+        "Use a token from your QA account. Leaving this view clears it. Nothing is sent to a server.",
         "small muted",
       ),
     );

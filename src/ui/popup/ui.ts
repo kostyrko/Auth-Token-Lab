@@ -1,6 +1,7 @@
 export type View =
   | "Tokens"
   | "Site"
+  | "Checks"
   | "Inspect"
   | "Storage"
   | "Simulator"
@@ -16,7 +17,15 @@ export type Service = {
   count: number;
   source: "Detected" | "Manual" | "Demo";
   confidence?: string;
+  /** Most recent request in milliseconds since the epoch. Detected APIs only. */
+  last?: number;
+  /** The tester chose this name. */
+  renamed?: boolean;
+  /** Matches a captured API to a detected one. Known only while token capture is on. */
+  key?: string;
 };
+/** The API the tester is working on. Kept across views. Never exported. */
+export type SelectedApi = { name: string; id?: string; key?: string };
 export type Dates = { iat?: number; nbf?: number; exp?: number };
 export type SimulationSeed = Dates & { targets: number[]; tokenId?: string; example?: boolean };
 export type Summary = Dates & {
@@ -42,6 +51,9 @@ export interface UI {
   epoch: string;
   revision: number;
   alertLead: number;
+  finalLead?: number;
+  api?: SelectedApi | null;
+  selectApi?: (api: SelectedApi | null) => void;
   expectedTtl: number | null;
   notify: (message: string) => void;
   go: (view: View) => void;
@@ -63,6 +75,14 @@ export type Panel = {
   clear: () => void;
   tick?: () => void;
 };
+/** The API chosen in another view, matched by its detected group rather than its label. */
+export function preferredApi(ui: UI, services: Service[]) {
+  const wanted = ui.api;
+  if (!wanted) return;
+  return services.find(
+    (service) => service.id === wanted.id || (!!wanted.key && service.key === wanted.key),
+  );
+}
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", cls = "") {
   const node = document.createElement(tag);
   if (text) node.textContent = text;

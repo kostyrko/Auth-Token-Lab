@@ -1,5 +1,5 @@
 import { realpathSync } from "node:fs";
-import { test as base, chromium, expect, type Page } from "@playwright/test";
+import { type BrowserContext, test as base, chromium, expect, type Page } from "@playwright/test";
 import { preview } from "vite";
 import manifest from "../public/manifest.json" with { type: "json" };
 
@@ -22,6 +22,8 @@ export const scenarioTest = base.extend<{ app: Page }>({
         expect(id).toMatch(/^[a-p]{32}$/);
         await context.setOffline(true);
         await tab.goto(`chrome-extension://${id}/${manifest.action.default_popup}`);
+        await guideOpened(context);
+        await tab.bringToFront();
         await use(tab);
       } finally {
         await context.close();
@@ -45,6 +47,10 @@ export const scenarioTest = base.extend<{ app: Page }>({
     }
   },
 });
+
+/** Installing opens the guide once. If it opens late, it takes focus from the QA tab. */
+export const guideOpened = (context: BrowserContext) =>
+  expect.poll(() => context.pages().some((page) => page.url().endsWith("/guide.html"))).toBe(true);
 
 export function action(page: Page, name: string) {
   return page.getByRole("button", { name, exact: true });

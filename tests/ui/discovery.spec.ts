@@ -27,8 +27,15 @@ async function install(page: Page, mode = "ok") {
           ];
         }
         const groups = [
-          { id: "1".repeat(32), ordinal: 1, count: reads === 1 ? 2 : 3, rule: "Web", version: "" },
-          { id: "2".repeat(32), ordinal: 2, count: 1, rule: "Management", version: "" },
+          {
+            id: "1".repeat(32),
+            ordinal: 1,
+            last: 5,
+            count: reads === 1 ? 2 : 3,
+            rule: "Web",
+            version: "",
+          },
+          { id: "2".repeat(32), ordinal: 2, last: 5, count: 1, rule: "Management", version: "" },
         ];
         if (reads > 1) groups.reverse();
         return [

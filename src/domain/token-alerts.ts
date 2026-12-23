@@ -36,3 +36,30 @@ export class TokenAlerts {
     this.#previous.clear();
   }
 }
+
+/** An early and a final warning. Crossing both at once is reported once, as final. */
+export class ExpiryAlerts {
+  #early = new TokenAlerts();
+  #final = new TokenAlerts();
+
+  update(id: string, remaining: number | null, lead: number, finalLead = 0) {
+    const early = this.#early.update(id, remaining, lead);
+    const final = this.#final.update(id, remaining, finalLead);
+    const crossed: "early" | "final" | null = final.crossed
+      ? "final"
+      : early.crossed && !final.warning
+        ? "early"
+        : null;
+    return { warning: early.warning || final.warning, crossed };
+  }
+
+  prune(current: string[]) {
+    this.#early.prune(current);
+    this.#final.prune(current);
+  }
+
+  clear() {
+    this.#early.clear();
+    this.#final.clear();
+  }
+}

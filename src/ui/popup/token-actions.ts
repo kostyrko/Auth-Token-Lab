@@ -1,19 +1,26 @@
-import type { Session, TestSessions } from "../../application/test-sessions";
+import type { TestSessions } from "../../application/test-sessions";
 import type { TokenFacts } from "../../domain/token-summary";
 import type { CopyFormat } from "../../platform/browser/ephemeral-values";
 import { accessView } from "./access";
+import { claimsExplorer, timeProblems } from "./claims-explorer";
+import { fullClaims } from "./full-claims";
 import { timeClaims } from "./token-claims";
 import { btn, el, type UI } from "./ui";
+
+// Current and recent cards can both be open, even for the same token.
+let cardSequence = 0;
 
 // Scope all actions and the pending write to just this rendering of one card.
 export function tokenActions(
   card: HTMLElement,
-  session: Pick<Session, "id" | "source">,
+  session: { id: string; source: "Manual" | "Demo" | "Captured" | "Site" },
   sessions: Pick<TestSessions, "revealForView" | "copyAs">,
   ui: UI,
   facts: TokenFacts,
   view: "tokens" | "inspect" | "site" = "tokens",
+  staleMessage = "Page unavailable. Reopen the extension before copying.",
 ) {
+  const cardId = ++cardSequence;
   const revision = ui.revision;
   let active = true;
   const current = () =>
@@ -33,6 +40,7 @@ export function tokenActions(
     if (!current() || !ui.room(1)) return;
     const raw = sessions.revealForView(session.id);
     if (raw === undefined) return;
+    full?.hide();
     value.textContent = raw;
     value.tabIndex = 0;
     reveal.textContent = "Hide";
@@ -55,11 +63,12 @@ export function tokenActions(
   async function copy(format: CopyFormat) {
     if (!current() || raw.disabled || !ui.room(1)) return;
     hide();
+    full?.hide();
     ui.notify("");
     raw.disabled = bearer.disabled = true;
     if (view === "site" && (!(await ui.checkContext().catch(() => false)) || !current())) {
       raw.disabled = bearer.disabled = false;
-      if (current()) ui.notify("Page unavailable. Reopen the extension before copying.");
+      if (current()) ui.notify(staleMessage);
       return;
     }
     const ok = await sessions.copyAs(session.id, format, (text) => ui.copy(text));
@@ -69,7 +78,7 @@ export function tokenActions(
     if (ok) ui.notify(format === "raw" ? "Copied token only" : "Copied with Bearer prefix");
     else
       ui.notify(
-        session.source === "Manual"
+        session.source !== "Demo"
           ? "Clipboard blocked. Reveal and select the value manually."
           : "Clipboard blocked",
       );
@@ -79,19 +88,33 @@ export function tokenActions(
     "Choose Copy token if the field adds Bearer. Copy with Bearer adds the prefix for you.",
     "small muted",
   );
-  hint.id = "copy-format-hint";
+  hint.id = `copy-format-hint-${cardId}`;
   raw.setAttribute("aria-describedby", hint.id);
   bearer.setAttribute("aria-describedby", hint.id);
   actions.append(raw, bearer);
   card.append(row, actions, hint);
+  const known = facts.kind === "JWT" ? sessions.revealForView(session.id) : undefined;
+  const problems = known && timeProblems(known);
+  if (problems) card.append(problems);
   const details = el("details", "", "access");
   const content = el("div");
+  const full =
+    facts.kind === "JWT" && session.source !== "Demo"
+      ? fullClaims(cardId, () => {
+          if (!current() || !details.open) return;
+          hide();
+          return sessions.revealForView(session.id);
+        })
+      : undefined;
   function display() {
+    full?.hide();
     content.replaceChildren();
     if (!current() || !details.open) return;
     const token = sessions.revealForView(session.id);
     if (token) content.append(accessView(token));
     if (view === "site" && facts.parseStatus === "UNVERIFIED") content.append(timeClaims(facts));
+    if (token) content.append(claimsExplorer(token));
+    if (token && full) content.append(full.section);
     if (view === "site") details.scrollIntoView({ block: "start" });
   }
   if (facts.kind === "JWT") {
@@ -114,6 +137,7 @@ export function tokenActions(
   }
   function conceal() {
     hide();
+    full?.hide();
     details.open = false;
     content.replaceChildren();
   }

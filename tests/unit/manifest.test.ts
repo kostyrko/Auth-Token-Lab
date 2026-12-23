@@ -4,12 +4,12 @@ import manifest from "../../public/manifest.json";
 import { validatePackage } from "../../scripts/validate-package";
 
 describe("extension package", () => {
-  it("declares only activeTab and scripting for the MV3 popup", () => {
+  it("declares only the reviewed permissions and no host access at install", () => {
     expect(manifest).toEqual({
       manifest_version: 3,
       name: "Auth Token Lab",
       version,
-      minimum_chrome_version: "106",
+      minimum_chrome_version: "109",
       background: { service_worker: "install.js" },
       action: {
         default_title: "Auth Token Lab",
@@ -22,7 +22,15 @@ describe("extension package", () => {
         "48": "icons/lab-48.png",
         "128": "icons/lab-128.png",
       },
-      permissions: ["activeTab", "scripting"],
+      permissions: ["activeTab", "offscreen", "scripting", "storage", "webRequest"],
+      optional_permissions: ["clipboardWrite", "cookies"],
+      commands: {
+        "copy-latest": {
+          suggested_key: { default: "Alt+Shift+C" },
+          description: "Copy the latest token for the chosen API",
+        },
+      },
+      optional_host_permissions: ["http://*/*", "https://*/*"],
       content_security_policy: { extension_pages: expect.any(String) },
     });
   });

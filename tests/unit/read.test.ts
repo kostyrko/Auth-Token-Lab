@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createDiscovery } from "../../src/platform/chrome/discovery";
 import { isReading, type RequestKey, readResources } from "../../src/platform/chrome/read";
 import { expectedA, expectedB } from "../fixtures/expected";
 import { scenarios } from "../fixtures/scenarios";
@@ -13,23 +14,42 @@ const row = (name: string, startTime = 0, initiatorType = "fetch") => ({
   startTime,
   initiatorType,
 });
-type Entry = ReturnType<typeof row>;
+type Entry = ReturnType<typeof row> & { responseStatus?: number };
 let buffer: Entry[];
+let now = 0;
 const getEntriesByType = vi.fn(() => buffer);
+const lost = { state: "lost", count: 0, statuses: [], limited: true };
+const started = { state: "started", count: 0, statuses: [], limited: false };
 
 function read(attempt = 1, key: Partial<RequestKey> = {}) {
   const result = readResources({ ...session, attempt, ...key });
-  if (!isReading(result)) throw new Error("Missing valid reading");
+  if (!isReading(result, key.check)) throw new Error("Missing valid reading");
   return result;
+}
+
+function firstGroup(attempt = 1) {
+  const group = read(attempt).groups[0];
+  if (!group) throw new Error("Missing test group");
+  return group.id;
+}
+
+function observe(
+  attempt: number,
+  id: string,
+  action: "start" | "finish",
+  key: Partial<RequestKey> = {},
+) {
+  return read(attempt, { ...key, check: { action, id } }).check;
 }
 
 describe("isolated resource adapter", () => {
   beforeEach(() => {
     buffer = [];
+    now = 0;
     getEntriesByType.mockReset();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     vi.stubGlobal("window", globalThis);
-    vi.stubGlobal("performance", { getEntriesByType, now: () => 0 });
+    vi.stubGlobal("performance", { getEntriesByType, timeOrigin: 1000, now: () => now });
   });
   afterEach(() => {
     Reflect.deleteProperty(globalThis, "__atlIndex");
@@ -287,11 +307,225 @@ describe("isolated resource adapter", () => {
     vi.advanceTimersByTime(300_000);
     expect(read(3).epoch).not.toBe(initial.epoch);
   });
+
+  it("binds observations to the verified original frame and rejects a substituted epoch", async () => {
+    const source = { tabId: 7, documentId: "doc-a", windowId: 3 };
+    const event = { addListener: vi.fn(), removeListener: vi.fn() };
+    let replaced = false;
+    const calls: RequestKey[] = [];
+    vi.stubGlobal("chrome", {
+      tabs: {
+        get: async () => ({ id: source.tabId, windowId: source.windowId, url: O1 }),
+        onDetached: event,
+        onRemoved: event,
+        onReplaced: event,
+        onUpdated: event,
+      },
+      scripting: {
+        executeScript: async (input: { target: unknown; world: unknown; args?: RequestKey[] }) => {
+          expect(input.target).toEqual({ tabId: source.tabId, documentIds: [source.documentId] });
+          expect(input.world).toBe("ISOLATED");
+          const key = input.args?.[0];
+          if (key) calls.push(key);
+          const reading = key ? readResources(key) : undefined;
+          if (reading && replaced) reading.epoch = "c".repeat(32);
+          return [{ frameId: 0, documentId: source.documentId, result: key ? reading : true }];
+        },
+      },
+    });
+    const discovery = createDiscovery(() => {}, source);
+    buffer = [row(`${O1}/api/web`)];
+    const initial = await discovery.read();
+    if (!initial?.ok || !initial.value.groups[0]) throw new Error("Missing verified group");
+    const id = initial.value.groups[0].id;
+    const start = { action: "start" as const, id };
+    const finish = { action: "finish" as const, id };
+    expect(await discovery.read(finish)).toMatchObject({ ok: true, value: { check: lost } });
+    expect(calls.at(-1)).not.toHaveProperty("check");
+    expect(await discovery.read(start)).toMatchObject({ ok: true, value: { check: started } });
+    discovery.pause();
+    discovery.resume();
+    expect(await discovery.read(finish)).toMatchObject({ ok: true, value: { check: lost } });
+    expect(calls.at(-1)).not.toHaveProperty("check");
+    expect(await discovery.read(start)).toMatchObject({ ok: true, value: { check: started } });
+    replaced = true;
+    expect(await discovery.read(finish)).toEqual({ ok: false, error: "Read failed" });
+    discovery.dispose();
+  });
+
+  it("observes only new requests from the selected origin, path group and version", () => {
+    const url = `${O1}/api/v1/web/PATH_MARKER?access=TOKEN_MARKER#URL_MARKER`;
+    const forbidden = vi.fn(() => {
+      throw new Error("Should not inspect this status");
+    });
+    const ignored = (entry: Entry) =>
+      Object.defineProperty(entry, "responseStatus", { get: forbidden });
+    const status = vi.fn(() => 403);
+    now = 10;
+    buffer = [ignored(row(url, 2))];
+    const id = firstGroup();
+    expect(observe(2, id, "start")).toEqual(started);
+    now = 100;
+    buffer.push(
+      ignored(row(url, 10)), // equal to the baseline
+      ignored(row(url, 9)), // completed later but started earlier
+      ignored(row(url, 11, "img")),
+      ignored(row(`${O1}/api/v1/web/icon.png`, 12)),
+      ignored(row(`${O1}/api/v2/web`, 13)),
+      ignored(row(`${O1}/api/v1/reports`, 14)),
+      ignored(row(`${O2}/api/v1/web`, 15)),
+      { ...row(url, 24), responseStatus: 200 },
+      Object.defineProperty(row(url, 22, "xmlhttprequest"), "responseStatus", { get: status }),
+      { ...row(url, 23), responseStatus: 401 },
+    );
+    expect(read(3)).not.toHaveProperty("check");
+    expect(status).not.toHaveBeenCalled();
+    const finish = read(4, { check: { action: "finish", id } });
+    expect(finish.check).toEqual({
+      state: "finished",
+      count: 3,
+      statuses: [403, 401, 200],
+      limited: false,
+    });
+    expect(JSON.stringify(finish)).not.toMatch(
+      /MARKER|http|example|\/api|startTime|responseStatus/,
+    );
+    expect(observe(5, id, "finish")).toEqual(lost);
+    expect(read(6)).not.toHaveProperty("check");
+    expect(status).toHaveBeenCalledTimes(1);
+    expect(forbidden).not.toHaveBeenCalled();
+  });
+
+  it("keeps two starts independent and evicts the oldest on a new selection", () => {
+    const url = (group: string) => `${O1}/api/${group}`;
+    buffer = ["web", "reports", "management"].map((group) => row(url(group)));
+    const [web, reports, management] = read().groups.map((g) => g.id);
+    if (!web || !reports || !management) throw new Error("Missing groups");
+    expect(observe(2, web, "start")).toEqual(started);
+    buffer.push({ ...row(url("reports"), 1), responseStatus: 503 });
+    now = 2;
+    expect(observe(3, reports, "start")).toEqual(started);
+    buffer.push(
+      { ...row(url("web"), 3), responseStatus: 204 },
+      { ...row(url("reports"), 4), responseStatus: 401 },
+    );
+    now = 5;
+    expect(observe(4, web, "finish")?.statuses).toEqual([204]);
+    expect(observe(5, reports, "finish")?.statuses).toEqual([401]);
+    expect(observe(6, web, "start")).toEqual(started);
+    expect(observe(7, reports, "start")).toEqual(started);
+    buffer.push({ ...row(url("web"), 6), responseStatus: 401 });
+    now = 7;
+    expect(observe(8, web, "start")).toEqual(started);
+    expect(observe(9, management, "start")).toEqual(started);
+    expect(observe(10, reports, "finish")).toEqual(lost);
+    expect(observe(11, web, "finish")).toEqual({ ...started, state: "finished" });
+    expect(observe(12, management, "finish")).toEqual({ ...started, state: "finished" });
+  });
+
+  it("reports unavailable statuses, missing entries and the 500-entry and 10-status limits", () => {
+    const url = `${O1}/api/web`;
+    buffer = [row(url)];
+    const id = firstGroup();
+    observe(2, id, "start");
+    now = 10;
+    buffer.push(row(url, 1));
+    for (const [i, responseStatus] of [0, 99, 100, 599, 600, 234.5, Number.NaN].entries())
+      buffer.push({ ...row(url, i + 2), responseStatus });
+    expect(observe(3, id, "finish")).toEqual({
+      state: "finished",
+      count: 8,
+      statuses: [0, 0, 0, 100, 599, 0, 0, 0],
+      limited: true,
+    });
+    observe(4, id, "start");
+    now = 20;
+    buffer = [{ ...row(url, 15), responseStatus: 200 }];
+    expect(observe(5, id, "finish")).toEqual({
+      state: "finished",
+      count: 1,
+      statuses: [200],
+      limited: true,
+    });
+    observe(6, id, "start");
+    now = 600;
+    buffer.push(
+      ...Array.from({ length: 510 }, (_, i) => ({
+        ...row(url, i + 21),
+        responseStatus: 100 + (i % 500),
+      })),
+    );
+    expect(observe(7, id, "finish")).toEqual({
+      state: "finished",
+      count: 500,
+      statuses: [110, 111, 112, 113, 114, 115, 116, 117, 118, 119],
+      limited: true,
+    });
+  });
+
+  it("loses the marker on timeout, a vanished group, a replaced epoch or a different owner", () => {
+    const url = `${O1}/api/web`;
+    buffer = [row(url)];
+    const id = firstGroup();
+    expect(observe(2, "f".repeat(32), "start")).toEqual(lost);
+    expect(observe(3, id, "start")).toEqual(started);
+    expect(observe(1, id, "finish", workspace)).toEqual(lost);
+    now = 300_000;
+    expect(observe(4, id, "finish")).toEqual(lost);
+    expect(observe(5, id, "start")).toEqual(started);
+    buffer = [];
+    expect(read(6).groups).toEqual([]);
+    buffer = [row(url)];
+    expect(observe(7, id, "finish")).toEqual(lost);
+    expect(observe(8, id, "start")).toEqual(started);
+    vi.advanceTimersByTime(300_000);
+    expect(observe(9, id, "finish")).toEqual(lost);
+    expect(observe(10, id, "start")).toEqual(lost);
+    const next = firstGroup(11);
+    expect(observe(12, next, "start")).toEqual(started);
+    expect(observe(1, next, "finish", { session: "session-b", opened: 200 })).toEqual(lost);
+    expect(
+      readResources({ ...session, attempt: 13, check: { action: "finish", id: next } }),
+    ).toBeNull();
+  });
 });
 
 describe("reading allowlist", () => {
-  const group = { id: "a".repeat(32), count: 1, ordinal: 1, rule: "Web", version: "" };
+  const group = { id: "a".repeat(32), count: 1, last: 5, ordinal: 1, rule: "Web", version: "" };
   const good = { epoch: "b".repeat(32), partial: false, groups: [group] };
+
+  it("accepts statuses only on an explicit finish with bounded counts and plain entries", () => {
+    const start = { action: "start" as const, id: group.id };
+    const finish = { action: "finish" as const, id: group.id };
+    const check = { state: "finished", count: 1, statuses: [200], limited: false };
+    const result = { ...good, check };
+    expect(isReading(result, finish)).toBe(true);
+    expect(isReading(result)).toBe(false);
+    expect(isReading(result, start)).toBe(false);
+    expect(isReading({ ...good, check: started }, start)).toBe(true);
+    expect(isReading({ ...good, check: started }, finish)).toBe(false);
+    expect(isReading({ ...good, groups: [], check: lost }, finish)).toBe(true);
+    expect(isReading(result, { ...finish, id: "c".repeat(32) })).toBe(false);
+    expect(isReading({ ...result, partial: true }, finish)).toBe(false);
+    expect(isReading(good, finish)).toBe(false);
+    const getter = vi.fn(() => 200);
+    for (const delta of [
+      { url: "URL_MARKER" },
+      { state: "lost" },
+      { limited: 1 },
+      { count: -1 },
+      { count: 0 },
+      { count: 2, statuses: [200, 201] },
+      { count: 501, statuses: Array(10).fill(200), limited: true },
+      { statuses: [] },
+      { statuses: Array(1) },
+      { statuses: Object.assign([200], { extra: 1 }) },
+      { statuses: Object.defineProperty([200], 0, { get: getter }) },
+      ...[0, 99, 600, 201.5, "401", Number.NaN, null].map((status) => ({ statuses: [status] })),
+    ])
+      expect(isReading({ ...good, check: { ...check, ...delta } }, finish)).toBe(false);
+    expect(getter).not.toHaveBeenCalled();
+  });
 
   it("rejects missing, extended, accessor and sparse structures without reading extra fields", () => {
     const get = vi.fn(() => {
@@ -320,6 +554,20 @@ describe("reading allowlist", () => {
     expect(get).not.toHaveBeenCalled();
   });
 
+  it("returns an API origin only when token reading asked for it", () => {
+    const named = { ...group, origin: "https://app.example.test:8443" };
+    expect(isReading({ ...good, groups: [named] }, undefined, true)).toBe(true);
+    expect(isReading({ ...good, groups: [group] }, undefined, true)).toBe(false);
+    for (const origin of [
+      "https://app.example.test/private",
+      "https://user@app.example.test",
+      "chrome://settings",
+      "",
+      7,
+    ])
+      expect(isReading({ ...good, groups: [{ ...group, origin }] }, undefined, true)).toBe(false);
+  });
+
   it("checks rules, versions, ordinals, counter totals and identifier uniqueness", () => {
     for (const delta of [
       { id: "bad" },
@@ -335,6 +583,10 @@ describe("reading allowlist", () => {
       { count: 0 },
       { count: 501 },
       { count: Number.NaN },
+      { last: -1 },
+      { last: 1.5 },
+      { last: "5" },
+      { origin: "https://app.example.test" },
     ])
       expect(isReading({ ...good, groups: [{ ...group, ...delta }] })).toBe(false);
     const second = { ...group, id: "c".repeat(32), ordinal: 500, count: 499 };

@@ -35,11 +35,11 @@ const session = (page: Page, id: string) =>
 test("QA-10 · missing time claims in the packaged session cards", async ({ app }) => {
   await app.clock.setFixedTime(new Date(59_000));
   const cases = [
-    ["A", { iat: 0, nbf: 5 }, "UNKNOWN", "Expiry unknown", "Unknown"],
+    ["A", { iat: 0, nbf: 5 }, "No expiry time", "Expiry unknown", "Unknown"],
     ["B", { nbf: 5, exp: 60 }, "Within the token’s time window", "1s left", "Unknown"],
     ["C", { iat: 0, exp: 60 }, "Within the token’s time window", "1s left", "1 min (60 s)"],
     ["D", { exp: 60 }, "Within the token’s time window", "1s left", "Unknown"],
-    ["E", { nbf: 60 }, "NOT_YET", "Expiry unknown", "Unknown"],
+    ["E", { nbf: 60 }, "Not valid yet", "Expiry unknown", "Unknown"],
   ] as const;
   for (const [id, claims, status, countdown, ttl] of cases) {
     const service = `Service ${id}`;

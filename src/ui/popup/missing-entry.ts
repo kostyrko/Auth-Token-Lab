@@ -1,5 +1,6 @@
 import type { Target } from "../../platform/chrome/gate";
 import { previewEntry } from "../../platform/chrome/missing-entry";
+import { renderServerEvidence } from "./server-evidence";
 import { btn, el } from "./ui";
 
 function outcome(label: string, placeholder: string) {
@@ -18,7 +19,12 @@ function outcome(label: string, placeholder: string) {
 }
 
 // These fixed choices are the only state that can survive a sign-in redirect.
-export type Observation = { expected: string; observed: string; recorded: boolean };
+export type Observation = {
+  expected: string;
+  observed: string;
+  recorded: boolean;
+  serverChoice?: number;
+};
 
 export function renderMissingEntry(
   root: HTMLElement,
@@ -216,6 +222,9 @@ export function renderObservation(
     status,
     observed.field,
     save,
+  );
+  renderServerEvidence(root, result);
+  root.append(
     el("p", "The result lasts only in this view. Sign in again if needed.", "small muted"),
   );
   if (connected) root.append(btn("Start another check", connected.restart, "quiet"));

@@ -41,6 +41,22 @@ export async function inspectTab(source?: Target): Promise<Target> {
     site: new URL(tab.url).host,
   };
 }
+/** Find the current document of a tab the tester already chose. Refuse a different site. */
+export async function relink(previous: Target, site: string): Promise<Target | undefined> {
+  try {
+    const tab = await chrome.tabs.get(previous.tabId);
+    if (tab.status === "loading" || !tab.url || new URL(tab.url).host !== site) return;
+    const [frame] = await chrome.scripting.executeScript({
+      target: { tabId: previous.tabId, frameIds: [0] },
+      world: "ISOLATED",
+      func: () => true,
+    });
+    if (!frame?.documentId || frame.result !== true) return;
+    return { tabId: previous.tabId, windowId: tab.windowId, documentId: frame.documentId, site };
+  } catch {
+    return;
+  }
+}
 function same(a: Target, b: Target) {
   return a.tabId === b.tabId && a.documentId === b.documentId && a.windowId === b.windowId;
 }
@@ -120,6 +136,13 @@ export function createGate(onLoss: () => void, inspect: Inspect = inspectTab, so
     invalidate();
     return false;
   }
+  // Keep the session only while the original document is still the one on the page.
+  async function recheck() {
+    const expected = bound;
+    const current = await limited(() => inspect(source)).catch(() => undefined);
+    if (stopped || bound !== expected || !expected) return;
+    if (!current || !same(current, expected)) invalidate();
+  }
   function watch() {
     const tabs = globalThis.chrome?.tabs;
     if (!tabs) return () => {};
@@ -131,7 +154,10 @@ export function createGate(onLoss: () => void, inspect: Inspect = inspectTab, so
     };
     const replaced = (_: number, previous: number) => removed(previous);
     const updated = (id: number, change: chrome.tabs.OnUpdatedInfo) => {
-      if (change.status === "loading") removed(id);
+      if (change.status !== "loading" || id !== bound?.tabId) return;
+      // A route change inside a single-page app also reports "loading", with a new URL.
+      if (change.url) void recheck();
+      else invalidate();
     };
     if (source) tabs.onDetached.addListener(removed);
     else tabs.onActivated.addListener(activated);

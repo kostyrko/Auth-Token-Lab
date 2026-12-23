@@ -1,0 +1,71 @@
+.site-check .field {
+  gap: 4px;
+}
+
+.site-check summary {
+  color: var(--accent);
+}
+
+.site-check h3:focus {
+  outline: none;
+  scroll-margin-top: 12px;
+}
+
+.check-round,
+.check-verdict {
+  padding: 10px 12px;
+  background: var(--surface);
+  border-radius: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.check-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+}
+
+.check-status + .check-status {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+.check-status p {
+  grid-column: 1 / -1;
+}
+
+.site-check details p {
+  margin-top: 6px;
+}
+
+.site-check .check-assessment {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.check-status p:not(.small) {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.scenario-guide dl {
+  margin: 8px 0 0;
+}
+
+.scenario-guide dt {
+  margin-top: 10px;
+  font-weight: 600;
+}
+
+.scenario-guide dd {
+  margin: 2px 0 0;
+}
+
+.scenario-guide ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.check-verdict .row {
+  margin: 0;
+}

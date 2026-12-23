@@ -7,7 +7,7 @@ async function withDemo(
   headless: boolean,
   inspect: (popup: Page, unchanged: () => Promise<void>) => Promise<void>,
 ) {
-  const path = realpathSync(process.env.ATL_LAB_DIST ?? "dist");
+  const path = realpathSync("dist");
   const browser = await chromium.launchPersistentContext("", {
     channel: "chromium",
     headless,
@@ -83,9 +83,7 @@ test("QA-40 · only the Demo metadata changes on Confirm and Restore", async ({ 
   });
 });
 
-test("clearing Labs history warns about current work and Cancel preserves it", async ({
-  headless,
-}) => {
+test("clearing history warns about current work and Cancel preserves it", async ({ headless }) => {
   await withDemo(headless, async (popup, unchanged) => {
     const action = (name: string) => popup.getByRole("button", { name, exact: true });
     await action("Generate tests").click();

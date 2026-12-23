@@ -43,6 +43,9 @@ strong {
   color: var(--ink);
   font-weight: 670;
 }
+.browse {
+  display: none;
+}
 .skip {
   position: absolute;
   top: -150px;
@@ -130,12 +133,16 @@ nav strong {
 nav a {
   display: block;
   line-height: 1.4;
-  padding: 9px 14px;
+  padding: 7px 12px;
   border-left: 2px solid var(--border);
   color: var(--subtle);
   text-decoration: none;
   font-weight: 530;
   font-size: 15px;
+}
+nav a:first-of-type {
+  color: var(--accent);
+  font-weight: 720;
 }
 nav a:hover,
 nav a:focus-visible {
@@ -197,7 +204,7 @@ details p {
   color: #f4fbff;
   padding: clamp(24px, 3vw, 42px);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 39%);
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 37%);
   align-items: center;
   gap: 30px;
   border-radius: 20px;
@@ -212,6 +219,12 @@ details p {
   color: #c1d4e5;
   display: block;
   font-size: 13px;
+}
+.hero small + small {
+  margin-top: 8px;
+}
+.hero small a {
+  color: #b7fcff;
 }
 .hero b {
   color: inherit;
@@ -244,6 +257,26 @@ details p {
 .button.secondary:hover {
   color: var(--bg);
   background: var(--accent);
+}
+.routes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0 12px;
+}
+.routes .button {
+  margin: 0;
+  gap: 7px;
+  padding: 9px 14px;
+  font-size: 15px;
+}
+.routes .button[target] {
+  background: transparent;
+  border: 1px solid #6f9fa9;
+  color: #b7fcff;
+}
+.routes .button[target]:hover {
+  background: #18434b;
 }
 .sample {
   background: #0e2234;
@@ -285,11 +318,11 @@ dd {
     13px / 1.7 ui-monospace,
     monospace;
 }
-.progress {
-  height: 5px;
-  border-radius: 5px;
-  background: linear-gradient(to right, #71e6e9 66.67%, #375063 66.67%);
-  margin-bottom: 8px;
+.hero .sample a {
+  display: block;
+  margin-top: 16px;
+  color: #b7fcff;
+  font-weight: 650;
 }
 .steps {
   list-style: none;
@@ -436,6 +469,38 @@ summary {
   padding-block: 15px;
   color: var(--accent);
 }
+.checks,
+.self-check {
+  border-radius: 14px;
+  padding-inline: clamp(14px, 2vw, 24px);
+  margin: 18px 0;
+  border: 1px solid var(--border);
+  background: var(--paper);
+}
+.checks details:last-child,
+.self-check details:last-child {
+  border-bottom: 0;
+}
+.checks summary:hover,
+.self-check summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.checks details[open] p:last-child,
+.self-check details[open] p:last-child {
+  background: var(--soft);
+  padding: 12px 16px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+}
+.self-check {
+  margin-top: 28px;
+  padding-block: 20px 6px;
+  border-color: var(--accent);
+}
+.self-check h3 {
+  margin-top: 6px;
+}
 :focus-visible {
   outline: 3px solid #3199ed;
   outline-offset: 4px;
@@ -464,25 +529,37 @@ footer {
     display: block;
     margin-top: 16px;
   }
+  .browse {
+    display: inline-block;
+    font-weight: 650;
+    margin-bottom: 16px;
+  }
   nav {
     position: static;
     max-height: none;
     overflow: visible;
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 16px;
+    gap: 6px 18px;
     padding: 0 0 18px;
   }
+  nav:not(:target),
   nav strong {
     display: none;
   }
   nav a {
     border: 0;
     font-size: 14px;
-    padding: 3px 0;
+    padding: 7px 0;
   }
   .bar .kicker {
     display: none;
+  }
+}
+@media (min-width: 921px) and (max-width: 1050px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) minmax(258px, 35%);
+    gap: 18px;
   }
 }
 @media (max-width: 660px) {
@@ -511,6 +588,9 @@ footer {
   .hero {
     display: block;
     padding: 22px;
+  }
+  .routes .button {
+    width: 100%;
   }
   .sample {
     display: none;

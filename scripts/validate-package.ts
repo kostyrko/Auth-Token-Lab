@@ -13,6 +13,7 @@ export function validatePackage(directory: string, metadata: typeof manifest) {
 
   requireFile(metadata.action.default_popup);
   requireFile(metadata.background.service_worker);
+  for (const file of ["capture.js", "site-tokens.js", "copy.html", "copy.js"]) requireFile(file);
   requireFile("guide.html");
   requireFile("guide.css");
   for (const icon of Object.values(metadata.icons)) requireFile(icon);

@@ -23,7 +23,9 @@ function malformed(): TokenFacts {
   return { kind: "Malformed", parseStatus: "BAD_PAYLOAD", dates: {} };
 }
 
-function decodeObject(segment: string, limit: number): Record<string, unknown> | null {
+type DecodedObject = { value: Record<string, unknown>; text: string };
+
+function decodeObject(segment: string, limit: number): DecodedObject | null {
   if (segment.length > Math.ceil((limit * 4) / 3)) return null;
   try {
     const binary = atob(segment.replaceAll("-", "+").replaceAll("_", "/"));
@@ -32,16 +34,14 @@ function decodeObject(segment: string, limit: number): Record<string, unknown> |
     const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     const value: unknown = JSON.parse(text);
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-    return value as Record<string, unknown>;
+    return { value: value as Record<string, unknown>, text };
   } catch {
     return null;
   }
 }
 
 // Keep decoded input private. The normal session path only projects numeric dates.
-function readCandidate(
-  raw: string,
-): TokenFacts | { header: string; claims: Record<string, unknown> } {
+function readCandidate(raw: string): TokenFacts | { header: string; payload: DecodedObject } {
   if (
     typeof raw !== "string" ||
     raw.length > tokenLimit ||
@@ -62,23 +62,40 @@ function readCandidate(
   )
     return malformed();
 
-  const claims = decodeObject(payload, payloadLimit);
-  return claims ? { header, claims } : malformed();
+  const decoded = decodeObject(payload, payloadLimit);
+  return decoded ? { header, payload: decoded } : malformed();
+}
+
+function readJwt(raw: string) {
+  const candidate = readCandidate(raw);
+  if ("kind" in candidate) return null;
+  const header = decodeObject(candidate.header, 2048);
+  if (!header || Object.hasOwn(header.value, "enc") || header.value.b64 === false) return null;
+  return { header, payload: candidate.payload };
 }
 
 /** Only for an explicitly opened test-sample view. Drop this unverified projection on close. */
 export function describeAccess(raw: string): AccessClaims | null {
-  const candidate = readCandidate(raw);
-  if ("kind" in candidate) return null;
-  const header = decodeObject(candidate.header, 2048);
-  if (!header || Object.hasOwn(header, "enc") || header.b64 === false) return null;
-  return projectAccess(header, candidate.claims);
+  const jwt = readJwt(raw);
+  return jwt ? projectAccess(jwt.header.value, jwt.payload.value) : null;
+}
+
+/** Decoded, unverified claims for on-demand explanations. Never store or log the result. */
+export function readClaims(raw: string) {
+  const jwt = readJwt(raw);
+  return jwt ? { header: jwt.header.value, payload: jwt.payload.value } : null;
+}
+
+/** On-demand display only. Preserve the decoded JSON, including large integer literals. */
+export function revealJwtJson(raw: string) {
+  const jwt = readJwt(raw);
+  return jwt ? { header: jwt.header.text, payload: jwt.payload.text } : null;
 }
 
 export function describeToken(raw: string): TokenFacts {
   const candidate = readCandidate(raw);
   if ("kind" in candidate) return candidate;
-  const { claims } = candidate;
+  const claims = candidate.payload.value;
   const dates: TimeClaims = {};
   for (const key of ["iat", "nbf", "exp"] as const) {
     if (!Object.hasOwn(claims, key)) continue;

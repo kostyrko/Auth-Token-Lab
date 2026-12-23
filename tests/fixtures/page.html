@@ -36,7 +36,6 @@
       header, nav, dl, ol, aside { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
       header { font-size: 1.1rem; font-weight: 650; letter-spacing: -0.02em; }
       header span { color: var(--muted); font-weight: 450; }
-      svg { background: linear-gradient(135deg, #75f3d2, #42d7ef, #8199ff); border-radius: 9px; }
       nav { margin: 20px 0; gap: 4px; }
       a, button { padding: 8px 12px; border-radius: 7px; font: inherit; font-weight: 600; }
       a { color: var(--muted); text-decoration: none; }
@@ -64,14 +63,7 @@
   </head>
   <body data-variant="{{variant}}">
     <header>
-      <svg width="32" height="32" viewBox="0 0 40 40" fill="#082637" aria-hidden="true">
-        <title>Lab flask</title>
-        <path d="M15 8.5h10M16.8 9v7L9.5 28a2.5 2.5 0 0 0 2.3 3.5h16.4a2.5 2.5 0 0 0 2.3-3.5l-7.3-12V9"
-          fill="none" stroke="#082637" stroke-width="2.7" stroke-linecap="round" />
-        <path d="M15 23c3-2.5 7 2.3 10 0l3.4 6H11.6Z" />
-        <circle cx="20" cy="19" r="1.5" />
-        <circle cx="29.5" cy="13" r="1.9" />
-      </svg>
+      <img width="32" height="32" src="data:image/png;base64,{{labIcon}}" alt="" />
       Auth Token Lab <span>Local fixtures</span>
     </header>
     <nav aria-label="Scenarios">

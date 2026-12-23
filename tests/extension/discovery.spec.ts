@@ -23,6 +23,7 @@ test("QA-02 offline package projects A5 and replaces with A6 twice", async ({ ap
               groups: ["Web", "Management", "Reports"].map((rule, index) => ({
                 id: String(index + 1).repeat(32),
                 ordinal: index + 1,
+                last: 5,
                 rule,
                 version: "",
                 count: index !== 0 ? 1 : count === 1 ? 2 : 3,

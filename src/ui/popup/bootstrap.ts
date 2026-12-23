@@ -6,9 +6,12 @@ import { createGenerate } from "./generate";
 import { createHistory } from "./history";
 import { createInject } from "./inject";
 import { createInspector } from "./inspect";
+import { createLatestTokens } from "./latest-tokens";
 import { type Observation, renderMissingEntry, renderObservation } from "./missing-entry";
 import { createServices } from "./services";
 import { createSimulator } from "./simulator";
+import { createSiteChecks } from "./site-checks";
+import { createSiteTokens } from "./site-tokens";
 import { createStorage } from "./storage";
 import { createTabTest } from "./tab-test";
 import { createTokens } from "./tokens";
@@ -38,6 +41,7 @@ const historyPanel = createHistory(
     panels.Export?.clear();
     panels.Compare?.clear();
     panels.Inject?.clear();
+    panels.Site?.clear();
     panels["Generate tests"]?.clear();
   },
   () => Object.values(panels).flatMap((panel) => panel.historyImpact?.() ?? []),
@@ -68,7 +72,7 @@ function notify(message: string) {
 function confirmChoice(
   question: string,
   action: () => void,
-  details = "This clears tokens, assignments and history in this window. Clipboard copies remain. Clearing this session won’t restore entries removed from a site.",
+  details = "This clears tokens, assignments and history in this window, and stops reading tokens on your QA tab. Clipboard copies remain. Entries you changed or removed on the site stay that way and can’t be undone afterwards.",
   confirmLabel = "Continue",
 ) {
   find("#details").textContent = details;
@@ -95,6 +99,17 @@ const ui: UI = {
   revision: 0,
   expectedTtl: null,
   alertLead: 300,
+  finalLead: 60,
+  api: null,
+  selectApi: (api) => {
+    // Keep a name and matching IDs only, never the service record itself.
+    ui.api = api && {
+      name: api.name,
+      ...(api.id ? { id: api.id } : {}),
+      ...(api.key ? { key: api.key } : {}),
+    };
+    showApi();
+  },
   notify,
   go,
   refresh: render,
@@ -133,6 +148,26 @@ const ui: UI = {
   },
 };
 
+// Names only. The tester can always see which site and API the next action is about.
+function showApi() {
+  const parts = ui.demo ? [] : [services.site(), ui.api?.name].filter(Boolean);
+  const line = find("#target");
+  line.hidden = !parts.length;
+  const text = parts.join(" · ");
+  if (line.textContent !== text) line.textContent = text;
+}
+
+const latest: ReturnType<typeof createLatestTokens> = createLatestTokens({
+  target: () => services.target(),
+  refresh: () => void services.refresh(),
+  followReload: () => services.followReload(),
+  standalone,
+});
+const siteTokens = createSiteTokens({
+  target: () => services.target(),
+  latest,
+  followReload: () => services.followReload(),
+});
 const source = location.hash === "#workspace" ? await claimWorkspace() : undefined;
 const services = createServices(
   ui,
@@ -141,32 +176,51 @@ const services = createServices(
   },
   () => {
     const result = view === "Storage" ? observation : undefined;
+    const checking = view === "Checks";
+    const storing = view === "Storage" && siteTokens.active();
     endSession();
     // Keep only fixed outcome choices when the tested app redirects to sign-in.
     if (result) observation = result;
+    else if (checking) go("Checks");
+    // Undo stays available here after a reload.
+    else if (storing) go("Storage");
     else go("Tokens");
   },
-  tokens.prune,
+  (ids, reset) => {
+    tokens.prune(ids);
+    if (reset) tabTest.clear();
+    else tabTest.prune(ids);
+  },
   confirmChoice,
   standalone,
   source,
+  () => tabTest.hasSettings(),
+  latest,
 );
-panels.Site = createTabTest(tokens.testSessions, services, () => {
-  confirmChoice(
-    "Stop testing this tab?",
-    () => {
-      services.stop();
-      panels.Site?.clear();
-      go("Tokens");
-    },
-    "This clears all APIs, aliases and assigned tokens. History stays in this window. Reopen the toolbar popup to start again.",
-    "Stop testing",
-  );
-});
+panels.Checks = createSiteChecks(services, (api, since) => latest.evidence(api.key, since));
+const tabTest: ReturnType<typeof createTabTest> = createTabTest(
+  tokens.testSessions,
+  services,
+  () => {
+    confirmChoice(
+      "Stop testing this tab?",
+      () => {
+        services.stop();
+        go("Tokens");
+      },
+      "This clears all APIs, aliases, assigned and recent tokens, and copy settings. History stays in this window. Clipboard copies remain. Reopen the toolbar popup to start again.",
+      "Stop testing",
+    );
+  },
+);
+panels.Site = tabTest;
 function endSession() {
   observation = undefined;
   services.clear();
   tokens.clear();
+  latest.clear();
+  siteTokens.clear();
+  ui.api = null;
   if (guide.open) guide.close();
   if (dialog.open) dialog.close();
   panels[view]?.leave?.();
@@ -182,6 +236,8 @@ function endSession() {
   main.replaceChildren();
 }
 function reset(demo: boolean, destination: View = "Tokens") {
+  latest.stop();
+  siteTokens.stop();
   endSession();
   serial++;
   ui.demo = demo;
@@ -218,6 +274,8 @@ function go(next: View) {
     if (seed) simulator.seed(seed);
   }
   tokens.leave?.();
+  latest.leave();
+  siteTokens.leave();
   panels[view]?.leave?.();
   view = next;
   notify("");
@@ -272,12 +330,20 @@ function settings() {
     minutes("Expiry warning (minutes, 0 to disable)", ui.alertLead, true, (value) => {
       ui.alertLead = value ?? 0;
     }),
+    minutes("Final warning (minutes, 0 to disable)", ui.finalLead ?? 0, true, (value) => {
+      ui.finalLead = value ?? 0;
+    }),
+    el(
+      "p",
+      "Each token warns once per threshold while this view is open. A token that is already close to expiry shows its state without a new warning.",
+      "small muted",
+    ),
     el("p", "Preferences last until this session ends.", "muted"),
     el("h3", "Permissions"),
     el("p", `API detection · ${services.state()}`),
     el(
       "p",
-      "Refresh APIs checks recent requests on the original page without reading headers or cookies. Storage can check for one key by name and remove it after you confirm.",
+      "Refresh APIs counts recent requests. QA site checks can show response codes for the selected API. Neither reads headers or cookies. Latest token per API reads the Authorization header, only on a tab you enable. Storage can find tokens the site saved, and change one after you confirm. Cookies, the copy shortcut and automatic copy need a Chrome permission that you allow when you first use them.",
       "small",
     ),
     btn("Back to tokens", () => go("Tokens")),
@@ -293,35 +359,47 @@ function render() {
     ? "Demo · orion.example.test"
     : services.connected()
       ? "Linked to original tab"
-      : standalone
-        ? "Manual workspace"
-        : `Current tab · Session ${serial}`;
+      : services.disconnected()
+        ? "Disconnected from the QA page"
+        : standalone
+          ? "Manual workspace"
+          : `Current tab · Session ${serial}`;
+  showApi();
   nav.replaceChildren();
   const views: View[] = ["Tokens", ...(Object.keys(panels) as View[])];
   for (const item of views) {
-    if (item === "Inspect" || item === "Site") continue;
+    if (item === "Inspect" || item === "Site" || item === "Checks") continue;
     const button = btn(item, () => go(item));
-    if (view === item || ((view === "Inspect" || view === "Site") && item === "Tokens"))
+    if (view === item || (["Inspect", "Site", "Checks"].includes(view) && item === "Tokens"))
       button.setAttribute("aria-current", "page");
     nav.append(button);
   }
   main.replaceChildren();
+  if (view !== "Tokens" && !ui.demo) latest.start(ui);
   if (view === "Settings") settings();
   else if (view === "Tokens") {
+    // A lost page comes first, so Reconnect is visible without scrolling.
+    const lost = services.disconnected() && !ui.demo;
+    if (lost) services.render(main);
+    latest.render(main, ui);
     if (services.target() && !ui.demo) {
-      const start = el("div", "", "row tab-start");
+      const start = el("div", "", "tab-start");
       start.append(
-        btn("Test this tab", () => go("Site"), "primary"),
-        el("span", "Copy your test token or check JWT claims by API.", "small muted"),
+        btn("QA site checks", () => (standalone ? go("Checks") : openSeparate(true)), "primary"),
+        btn("Test this tab", () => go("Site")),
+        el("span", "Compare real app activity", "small muted"),
+        el("span", "Inspect your test tokens", "small muted"),
       );
       main.append(start);
     }
+    main.append(latest.divider);
     const editor = el("div", "", "stack");
     main.append(editor);
     tokens.render(editor, ui);
-    services.render(main);
+    if (!lost) services.render(main);
   } else {
     const target = services.target();
+    if (view === "Storage" && !ui.demo) siteTokens.render(main, ui);
     if (view === "Storage" && target && !ui.demo) {
       if (!standalone)
         main.append(
@@ -348,10 +426,11 @@ function render() {
 }
 document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.key !== "Escape" || dialog.open || guide.open) return;
-  if (view === "Site") {
+  if (view === "Site" || view === "Checks") {
     event.preventDefault();
+    const selector = view === "Checks" ? ".tab-start .primary" : ".tab-start button:not(.primary)";
     go("Tokens");
-    main.querySelector<HTMLButtonElement>(".tab-start button")?.focus();
+    main.querySelector<HTMLButtonElement>(selector)?.focus();
     return;
   }
   if (view === "Inspect") {
@@ -383,12 +462,13 @@ function openGuide() {
 find("#open-guide").onclick = openGuide;
 find("#guide-shortcut").onclick = openGuide;
 find("#separate-window").hidden = standalone;
-find("#separate-window").onclick = () => {
+find("#separate-window").onclick = () => openSeparate(false);
+function openSeparate(checks: boolean) {
   const origin = services.workspaceSource();
   if (origin === "scanning") return notify("Wait for API detection to finish, then try again.");
   const target = origin === "paused" ? undefined : origin;
   confirmChoice(
-    "Open a separate window?",
+    checks ? "Open QA site checks in a separate window?" : "Open a separate window?",
     () => {
       if (target) {
         if (target !== services.workspaceSource())
@@ -404,34 +484,35 @@ find("#separate-window").onclick = () => {
         "popup,noopener,noreferrer,width=540,height=750",
       );
     },
-    target
-      ? "The new window will scan this page for APIs. It stays linked to this tab when you switch tabs. Tokens, custom names and history won’t transfer."
-      : origin === "paused"
-        ? "Detection is paused. To see APIs in the new window, cancel and choose Resume first. Otherwise, the new window will start empty."
-        : "The new window stays open when you switch tabs. It starts empty with API detection off. Your tokens, history and detected APIs won’t transfer.",
+    checks && target
+      ? "In the new window, choose QA site checks. It stays linked to this tab while you use the app. Your samples and history stay here."
+      : target
+        ? "The new window will scan this page for APIs. It stays linked to this tab when you switch tabs. Tokens, custom names and history won’t transfer."
+        : origin === "paused"
+          ? "Detection is paused. To see APIs in the new window, cancel and choose Resume first. Otherwise, the new window will start empty."
+          : "The new window stays open when you switch tabs. It starts empty with API detection off. Your tokens, history and detected APIs won’t transfer.",
     "Open window",
   );
-};
+}
 mode.onclick = switchMode;
 find("#settings").onclick = () => go("Settings");
 find("#clear").onclick = () => confirmChoice("Clear session?", () => reset(false));
 find("#version").textContent = `v${version}`;
-if (import.meta.env.MODE === "labs") {
-  const compare = createCompare();
-  panels.Compare = compare;
-  panels.Inject = createInject(compare);
-  panels["Generate tests"] = createGenerate();
-  ui.applyDemo = (change) => {
-    if (!ui.demo) return;
-    if (change.cookiePresent !== undefined) cookiePresent = change.cookiePresent;
-    else tokens.applyDemo(change);
-  };
-  find("#version").append(" · Experimental");
-}
+const compare = createCompare();
+panels.Compare = compare;
+panels.Inject = createInject(compare);
+panels["Generate tests"] = createGenerate();
+ui.applyDemo = (change) => {
+  if (!ui.demo) return;
+  if (change.cookiePresent !== undefined) cookiePresent = change.cookiePresent;
+  else tokens.applyDemo(change);
+};
 theme.addEventListener("change", syncTheme);
 function startClock() {
   return window.setInterval(() => {
     tokens.tick?.();
+    latest.tick();
+    siteTokens.tick();
     for (const panel of Object.values(panels)) panel.tick?.();
   }, 1000);
 }
@@ -450,5 +531,7 @@ syncTheme();
 if (tutorialDemo) reset(true);
 else {
   render();
+  // Learn first whether token reading is on. The scan then links its APIs to their tokens.
+  await latest.sync();
   services.start();
 }

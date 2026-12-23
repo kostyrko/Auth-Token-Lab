@@ -48,7 +48,7 @@ function expectedManifest(version: string) {
     manifest_version: 3,
     name: "Auth Token Lab",
     version,
-    minimum_chrome_version: "106",
+    minimum_chrome_version: "109",
     background: { service_worker: "install.js" },
     action: {
       default_title: "Auth Token Lab",
@@ -56,7 +56,19 @@ function expectedManifest(version: string) {
       default_icon: { 16: icons[16], 32: icons[32] },
     },
     icons,
-    permissions: ["activeTab", "scripting"],
+    // storage holds tokens in memory only. webRequest observes and never blocks. offscreen
+    // hosts the one hidden page that copying from the worker needs.
+    permissions: ["activeTab", "offscreen", "scripting", "storage", "webRequest"],
+    // Chrome asks when the tester includes cookies or turns on the copy shortcut or automatic copy.
+    optional_permissions: ["clipboardWrite", "cookies"],
+    // Never granted at install. Chrome asks when the tester allows another API host.
+    optional_host_permissions: ["http://*/*", "https://*/*"],
+    commands: {
+      "copy-latest": {
+        suggested_key: { default: "Alt+Shift+C" },
+        description: "Copy the latest token for the chosen API",
+      },
+    },
     content_security_policy: { extension_pages: csp },
   };
 }
@@ -103,6 +115,41 @@ function staticText(node: ESTree.Node | null | undefined) {
     return node.quasis[0]?.value.cooked;
 }
 
+// A view can send only these messages. They carry browser or random IDs, except two that the
+// tester fills in for a site change: an entry name, and one token for the packaged worker.
+const plainMessages = new Set([
+  "claim-workspace",
+  "capture-state",
+  "capture-pause",
+  "capture-resume",
+  "capture-stop",
+  "capture-forget",
+  "capture-raw",
+  "capture-bearer",
+  "capture-auto-off",
+  "shortcut-off",
+  "site-state",
+  "site-refind",
+  "site-reload",
+  "site-clear",
+]);
+const idMessages: Record<string, string[]> = {
+  "open-workspace": ["tabId", "windowId", "documentId"],
+  "capture-start": ["tabId", "documentId"],
+  "capture-select": ["id"],
+  "capture-drop": ["id"],
+  "capture-read": ["id"],
+  "capture-call": ["id"],
+  "capture-renew": ["id"],
+  "capture-auto": ["id"],
+  "site-find": ["tabId", "documentId"],
+  "site-locate": ["store", "key"],
+  "site-read": ["id"],
+  "site-remove": ["id"],
+  "site-undo": ["id"],
+  "site-write": ["id", "value"],
+};
+
 function workspaceMessage(call: ESTree.CallExpression, target: ESTree.MemberExpression) {
   const runtime = target.object;
   if (
@@ -119,10 +166,11 @@ function workspaceMessage(call: ESTree.CallExpression, target: ESTree.MemberExpr
   )
     return false;
   const [message] = call.arguments;
-  if (staticText(message) === "claim-workspace") return true;
-  if (message?.type !== "ArrayExpression" || message.elements.length !== 4) return false;
+  if (plainMessages.has(staticText(message) ?? "")) return true;
+  if (message?.type !== "ArrayExpression") return false;
   const [action, ...ids] = message.elements;
-  if (staticText(action) !== "open-workspace") return false;
+  const fields = idMessages[staticText(action) ?? ""];
+  if (!fields || ids.length !== fields.length) return false;
   let source: string | undefined;
   return ids.every((id, index) => {
     if (
@@ -131,7 +179,7 @@ function workspaceMessage(call: ESTree.CallExpression, target: ESTree.MemberExpr
       id.optional ||
       id.object.type !== "Identifier" ||
       blockedGlobals.has(id.object.name) ||
-      memberKey(id) !== ["tabId", "windowId", "documentId"][index]
+      memberKey(id) !== fields[index]
     )
       return false;
     source ??= id.object.name;
@@ -283,6 +331,7 @@ function safeScript(text: string): boolean {
           return false;
         if (owner === "runtime" && ["connect", "sendNativeMessage", "onMessage"].includes(key))
           return false;
+        if (owner === "permissions" && !["request", "contains"].includes(key)) return false;
         if (owner === "clipboard" && key !== "writeText") return false;
         if (key === "readText" || key === "sendMessage" || key === "connectNative") return false;
         break;
@@ -335,9 +384,17 @@ function safeGuide(html: string) {
   return inertMarkup(shell.replace(/\shref="#[a-z-]+"/g, ""));
 }
 
-// Pin the reviewed guide launcher and one-time workspace handoff in both builds.
-// Recheck public/install.js before updating its SHA-256 (LF line endings).
-const installWorkerHash = "6de9a48a4014eaa5a0fb40bc8046a24dbf01cb7092995f0b35797f3bff35c1e6";
+// Pin the reviewed worker files in the build: the guide launcher with the one-time
+// workspace handoff, the token capture for a tab the tester enables, the changes to a
+// site's own storage, and the hidden page that copies.
+// Recheck each file in public before updating its SHA-256 (LF line endings).
+export const workerHashes = {
+  "install.js": "857f0deb9a0c6f7a44b05f1ea3d587cd8b7d87dc999d06c2014b69a2d7133272",
+  "site-tokens.js": "c5cf973a71663934b8a90fe5a575df4421b7727156838a889cdfb1ab5d4423e9",
+  "copy.html": "32c428448258182f0ca86566a62d9d1d94a5ec4f405a0f6e7c85de3d56747bd4",
+  "copy.js": "e1548c45929d631d64bf408ffecd355d788b872a573f41eaa179a0ac33880a20",
+  "capture.js": "a3c14bd42f3fe1acf1cbc6d65ff9a7e17520bf240bad574b4c6f8b8294b55bcc",
+};
 
 function localStyles(css: string) {
   return !/@import|url\s*\(|image-set\s*\(|sourceMappingURL|\/\//i.test(css);
@@ -369,12 +426,7 @@ const channels = [
 type Channel = (typeof channels)[number];
 type Findings = Partial<Record<Channel, number>>;
 
-export function auditPrivacy(
-  root: string,
-  config: Config,
-  extra: readonly string[] = [],
-  folder: "dist" | "dist-labs" = "dist",
-) {
+export function auditPrivacy(root: string, config: Config, extra: readonly string[] = []) {
   const findings: Findings = {};
   let devTools = 0;
   function add(channel: Channel, n = 1) {
@@ -444,19 +496,23 @@ export function auditPrivacy(
     );
   });
 
-  const dist = join(root, folder);
+  const dist = join(root, "dist");
   probe("files", () => {
     directory(join(root, "public"));
     directory(join(root, "public", "icons"));
     if (
       !isDeepStrictEqual(directory(dist), [
         "assets",
+        "capture.js",
+        "copy.html",
+        "copy.js",
         "guide.css",
         "guide.html",
         "icons",
         "install.js",
         "manifest.json",
         "popup.html",
+        "site-tokens.js",
       ])
     )
       return false;
@@ -490,10 +546,11 @@ export function auditPrivacy(
     probe("markup", () => safeGuide(bundled("guide.html")));
     probe("styles", () => localStyles(bundled("guide.css")));
     probe("styles", () => localStyles(read(join(dist, "assets", css)).toString()));
-    probe("script", () => {
-      const worker = bundled("install.js").replaceAll("\r\n", "\n");
-      return createHash("sha256").update(worker).digest("hex") === installWorkerHash;
-    });
+    for (const [name, hash] of Object.entries(workerHashes))
+      probe("script", () => {
+        const worker = bundled(name).replaceAll("\r\n", "\n");
+        return createHash("sha256").update(worker).digest("hex") === hash;
+      });
     probe("script", () => safeScript(read(join(dist, "assets", js)).toString()));
     return true;
   });

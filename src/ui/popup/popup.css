@@ -78,7 +78,13 @@ header img {
   text-wrap: balance;
   overflow-wrap: normal;
 }
+#target {
+  display: block;
+  font-weight: 600;
+}
+.last-activity,
 #context,
+#target,
 #version,
 .muted,
 small,
@@ -181,6 +187,8 @@ nav button[aria-current="page"] {
 }
 main {
   padding: 14px;
+  /* Leave room for the focus outline when a control scrolls to the edge. */
+  scroll-padding-block: 4px;
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -202,8 +210,11 @@ main > * {
 .session-toolbar {
   justify-content: space-between;
 }
-.tab-start span {
-  flex: 1 1 150px;
+.tab-start {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 8px;
+  text-align: center;
 }
 .session-toolbar .primary {
   margin-left: auto;
@@ -259,6 +270,22 @@ fieldset .row {
 .field input,
 .field select {
   width: 100%;
+}
+/* A labeled input next to buttons. Line the buttons up with the input, not with its label. */
+:is(.row, .actions):has(> .field) {
+  align-items: flex-end;
+  justify-content: flex-start;
+}
+:is(.row, .actions) > .field {
+  flex: 1 1 160px;
+}
+.api-item > .row:has(> .field) {
+  margin: 4px 0 8px;
+}
+:is(.row, .actions) > .field input,
+:is(.row, .actions) > .field ~ button {
+  height: 36px;
+  padding: 7px 10px;
 }
 .badge {
   display: inline-block;
