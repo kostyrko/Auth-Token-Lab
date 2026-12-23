@@ -58,8 +58,8 @@ function explain() {
   for (const text of [
     "Finding tokens changes nothing. It looks for JWTs, and for values saved under names such as token, auth or session.",
     "Only this tab and this site. Cookies need Chrome’s permission, because the server may hide them from the page.",
-    "Values stay in browser memory. They are never written to disk, history or exports, and never sent anywhere.",
-    "A change is real. It can sign you out. You can undo it here until the app changes the same entry, you choose Finish, or an hour passes without opening this tool.",
+    "The extension keeps results and undo data in Chrome’s session memory. Confirmed edits change the site’s own storage or cookies and can persist. The site may send the new value to its servers.",
+    "A change can sign you out. Use Undo before Finish, Clear session or closing the tab. Undo expires after an hour of inactivity or if the app changes the entry.",
     "It can’t see tokens in IndexedDB, in the page’s own memory, or in cookies split by site (partitioned).",
   ])
     list.append(el("li", text));

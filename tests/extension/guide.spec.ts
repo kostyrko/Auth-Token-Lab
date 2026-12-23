@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { checkGuideRows, checkGuideTopics } from "../guide-checks";
 import { action, scenarioTest as test } from "../scenario-runner";
 
 async function openLocalTab(from: Page, trigger: Locator, path: string) {
@@ -22,10 +23,13 @@ test("the guide warns before leaving the toolbar and never receives a sample", a
   await action(app, "Cancel").click();
   await expect(field).toHaveValue("DEMO_INPUT_ONLY");
   await action(app, "Help").click();
+  const taskNames = await app.locator("#guide h3").allTextContents();
+  await expect(app.locator("#guide")).toContainText("Undo before Finish");
   await action(app, "Open guide").click();
   await expect(app.getByRole("dialog")).toContainText("clear this session");
   const guide = await openLocalTab(app, action(app, "Continue"), "guide.html");
   await expect(guide.locator("h1")).toBeVisible();
+  await expect(guide.locator("#start dt a")).toHaveText(taskNames.slice(0, 3));
   expect((await guide.content()).includes("DEMO_INPUT_ONLY")).toBe(false);
   await expect(guide.locator("script, input, form, iframe")).toHaveCount(0);
   expect(
@@ -67,6 +71,26 @@ test("the guide warns before leaving the toolbar and never receives a sample", a
   await expect(guide.locator("#help details[open] p")).toBeVisible();
 });
 
+async function installGuide(app: Page) {
+  const url = new URL("guide.html", app.url()).href;
+  const guide = app
+    .context()
+    .pages()
+    .find((page) => page.url() === url);
+  if (!guide) throw new Error("Missing first-install guide");
+  await guide.bringToFront();
+  return guide;
+}
+
+test("the packaged guide separates three token sources and their cleanup steps", async ({
+  app,
+}) => {
+  const guide = await installGuide(app);
+  await expect(guide.locator("#download, #screenshots, #changelog")).toHaveCount(0);
+  await checkGuideTopics(guide);
+  await checkGuideRows(guide, "#start dl.reference, #status dl");
+});
+
 test("both offline tutorials open independent workspaces and reproduce the guide", async ({
   app,
 }) => {
@@ -75,14 +99,12 @@ test("both offline tutorials open independent workspaces and reproduce the guide
   ctx.on("request", (r) => {
     if (/^https?:/.test(r.url())) requests++;
   });
-  const url = new URL("guide.html", app.url()).href;
-  await expect.poll(() => ctx.pages().some((page) => page.url() === url)).toBe(true);
-  const guide = ctx.pages().find((page) => page.url() === url);
-  if (!guide) throw new Error("Missing first-install guide");
-  await guide.bringToFront();
+  const guide = await installGuide(app);
+  await guide.locator("#start").getByRole("link", { name: "Try the tutorials" }).click();
+  await expect(guide.locator("#sample h2")).toBeInViewport();
   const example = await openLocalTab(
     guide,
-    guide.getByRole("link", { name: "Try a sample token" }),
+    guide.locator("#sample").getByRole("link", { name: "Try a sample token" }),
     "popup.html#example",
   );
   await expect(example.getByText("reports:download")).toBeVisible();
@@ -101,9 +123,11 @@ test("both offline tutorials open independent workspaces and reproduce the guide
   await expect(example.getByLabel("Test token", { exact: true })).toHaveValue("");
 
   await guide.bringToFront();
+  await guide.locator("#sample").getByRole("link", { name: "split a shared token" }).click();
+  await expect(guide.locator("#apis h2")).toBeInViewport();
   const demo = await openLocalTab(
     guide,
-    guide.getByRole("link", { name: "Try shared tokens" }),
+    guide.locator("#apis").getByRole("link", { name: "Try shared tokens" }),
     "popup.html#demo",
   );
   await expect(demo.getByText("Web API + Management API", { exact: true })).toBeVisible();

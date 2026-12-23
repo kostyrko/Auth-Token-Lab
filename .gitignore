@@ -2,6 +2,9 @@ node_modules/
 dist/
 dist-labs/
 /_site/
+/docs/chrome-web-store/
+/docs/decisions/
+/docs/qa/
 test-results/
 playwright-report/
 coverage/

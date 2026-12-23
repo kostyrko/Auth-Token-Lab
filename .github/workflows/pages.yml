@@ -18,7 +18,10 @@ name: Publish Auth Token Lab
       - scripts/**
       - site/**
       - src/**
+      - tests/extension/qa-tab.ts
+      - tests/guide-checks.ts
       - tests/pages/**
+      - tests/scenario-runner.ts
   pull_request:
     branches: [main]
     paths: *site_paths

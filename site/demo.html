@@ -26,22 +26,8 @@
         <a href="#example">JWT expiry</a>
         <a href="#demo">Shared tokens</a>
       </div>
-      <div id="expiry-steps">
-        <h1>Did the token expire?</h1>
-        <ol>
-          <li>A report download failed. Find <code>reports:download</code> in the token. Only the server can confirm access.</li>
-          <li>Open <strong>Issued, usable and expiry times</strong>. The token lasts 30 minutes. Choose <strong>Simulate expiry</strong> to skip the wait.</li>
-          <li>Compare <strong>exp − 1s</strong> (one second before expiry) with <strong>At exp</strong>. The test token expires at exactly 30 minutes.</li>
-        </ol>
-      </div>
-      <div id="shared-steps" hidden>
-        <h1>Split a shared token</h1>
-        <ol>
-          <li>Expand <strong>Used by</strong> in Session A. Web and Management share a token.</li>
-          <li>Choose <strong>Change Management API</strong>, then <strong>Only Management API</strong>.</li>
-          <li>Choose <strong>Use sample C</strong>, then <strong>Replace assignment</strong>. Check which services changed.</li>
-        </ol>
-      </div>
+      <div id="expiry-steps"><!-- tutorial-sample --></div>
+      <div id="shared-steps" hidden><!-- tutorial-apis --></div>
       <div id="shared-done" hidden>
         <h1>Only Management changed</h1>
         <p>Web kept Session A. Reports kept B. Management now has its own token in Session C.</p>

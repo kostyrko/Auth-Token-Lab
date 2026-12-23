@@ -246,6 +246,7 @@ function go(next: View) {
 function reset() {
   // URLs only choose the tutorial. Never interpret query strings or fragments as token data.
   const jwt = location.hash === "#example";
+  find("header a").setAttribute("href", jwt ? "./index.html#sample" : "./index.html#apis");
   for (const link of document.querySelectorAll<HTMLAnchorElement>(".choices a")) {
     if (link.hash === (jwt ? "#example" : "#demo")) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");

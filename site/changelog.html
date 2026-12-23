@@ -1,15 +1,22 @@
 <section id="changelog">
   <h2>Changelog</h2>
   <dl class="reference">
+    <dt>0.7.1</dt>
+    <dd>
+      <p>The guide and interactive demo now share the same two tutorials. The guide separates tokens sent by the app, tokens you supply and tokens stored by the site.</p>
+      <p>Updated the screenshots, topic navigation and feature list. Added a Chrome description and a <a href="./privacy.html">privacy policy</a> covering the extension, clipboard, site changes and website. Permissions are unchanged.</p>
+    </dd>
     <dt>0.7.0</dt>
-    <dd>Auth Token Lab has a new icon. Look for the flask with a keyhole on a mint-to-blue hexagon in Chrome’s toolbar, the guide and the demo.</dd>
-    <dd>See the latest token each API was sent, without pasting anything. Enable it for one QA tab, then copy the token or read its claims. Compare the last ten token changes. Search and explain JWT claims, compare two JWTs and set a final expiry warning. QA site checks now explain how to judge PASS, FAIL and INCONCLUSIVE, and include a new check for inconsistent authorization. A separate window can reconnect after the page reloads. In Storage, find the tokens your QA site keeps in local storage, session storage and cookies. Replace, break or remove one, then undo it. Copy the latest token with a keyboard shortcut, turn on automatic copy of new tokens for one API, copy a request as cURL and check whether the app gets a new token.</dd>
-    <dd>There is now one download. It includes Compare, Inject and Generate tests, which used to need the separate Labs build.</dd>
-    <dd>This version needs Chrome 109 or later and three more permissions. <code>storage</code> keeps tokens in memory only, <code>webRequest</code> is used only on a tab you enable, and <code>offscreen</code> lets the shortcut and automatic copy work. Chrome asks separately before the extension can read cookies, change your clipboard this way or read other API hosts.</dd>
+    <dd>
+      <p>Introduced <a href="#latest">Latest token per API</a>. Enable it for one QA tab, inspect the last ten changes, compare JWTs and set a final expiry warning. Copy a token with a shortcut, copy a request as cURL or opt into automatic copy for one API.</p>
+      <p>Find and edit <a href="#saved">saved tokens</a> in browser storage and cookies. Undo a change before finishing. A linked window can reconnect after a reload. The eighth <a href="#checks">QA site check</a> covers inconsistent authorization.</p>
+      <p>Look for the new flask on a mint-to-blue hexagon. One ZIP now includes Compare, Inject and Generate tests, plus the 0.5 and 0.6 preview work.</p>
+      <p>The minimum Chrome version is 109. New permissions cover session memory (<code>storage</code>), request headers (<code>webRequest</code>) and background copying (<code>offscreen</code>). Cookies, clipboard access and additional API hosts require separate approval.</p>
+    </dd>
     <dt>0.6.0</dt>
-    <dd>Read the full JWT header and payload for a token you supply. In Test this tab, you can keep your ten most recent saves in this window and choose whether saving a token also copies it. Each API has its own copy setting. Both options start off.</dd>
+    <dd>Preview included in 0.7.0. Read the full JWT header and payload for a token you supply. Opt into the last ten manual saves or copying on save for an individual API.</dd>
     <dt>0.5.0</dt>
-    <dd>Run QA site checks from the linked window. Compare new requests and visible HTTP codes for one or two services. Record the app’s behavior separately from the evidence that the server protected data. The guide now explains seven checks, their risks and how to verify each result.</dd>
+    <dd>Preview included in 0.7.0. Introduced seven guided QA site checks in the linked window. Compare requests and visible HTTP codes, then record the app’s behavior and server evidence separately.</dd>
     <dt>0.4.0</dt>
     <dd>Keep a QA tab’s API list open in a separate window, copy the last test token you supplied for each API and check how the app handles a missing storage entry. Follow the new scenario guide and read simulation results in plain language.</dd>
     <dt>0.3.0</dt>

@@ -2,6 +2,7 @@
   <span class="kicker">Recommended QA preview · v{{version}}</span>
   <h2>Install Auth Token Lab</h2>
   <p>Use a separate Chrome test profile and a QA account. The extension lets you compare activity on a page you are authorized to test. This ZIP includes the extension and the offline guide. No developer tools or build commands are needed.</p>
+  <p>Before you enable token reading or change a saved entry, see the <a href="./privacy.html">privacy policy</a> for what the extension reads, keeps and clears.</p>
   <a class="button download" href="./downloads/auth-token-lab-{{version}}.zip" download>Download for Chrome <span>ZIP ↓</span></a>
   <ol class="steps">
     <li><b>Extract the ZIP.</b> Open the downloaded file and extract it to a folder you can keep. The folder should contain <code>manifest.json</code>.</li>
@@ -15,19 +16,27 @@
 </section>
 <section id="screenshots">
   <h2>Inside the extension</h2>
-  <p>These screenshots show the extension with sample data. Select an image to see the full size.</p>
+  <p>These examples use synthetic data. Select an image for a full-size view or follow its caption to the guide.</p>
   <div class="gallery">
     <figure>
-      <a href="./screens/jwt.png"><img src="./screens/jwt.png" width="440" height="600" alt="Example JWT with reports:download in the permissions panel"></a>
-      <figcaption>JWT inspector</figcaption>
+      <a href="./screens/01-latest.png"><img src="./screens/01-latest.png" width="1280" height="800" loading="lazy" alt="Three APIs with request counts and remaining token lifetimes"></a>
+      <figcaption><a href="#latest">Latest token per API</a></figcaption>
     </figure>
     <figure>
-      <a href="./screens/sessions.png"><img src="./screens/sessions.png" width="440" height="600" alt="Web API and Management API sharing session A"></a>
-      <figcaption>Shared session</figcaption>
+      <a href="./screens/02-compare.png"><img src="./screens/02-compare.png" width="1280" height="800" loading="lazy" alt="JWT comparison highlighting a new role, scope and later expiry"></a>
+      <figcaption><a href="#changes">Compare token changes after renewal</a></figcaption>
     </figure>
     <figure>
-      <a href="./screens/expiry.png"><img src="./screens/expiry.png" width="440" height="600" alt="Example token expires at 30 minutes on the simulator clock"></a>
-      <figcaption>Expiry test</figcaption>
+      <a href="./screens/03-storage.png"><img src="./screens/03-storage.png" width="1280" height="800" loading="lazy" alt="Saved entries matched to APIs with cookie access still off"></a>
+      <figcaption><a href="#saved">Tokens saved by this site</a></figcaption>
+    </figure>
+    <figure>
+      <a href="./screens/04-site-check.png"><img src="./screens/04-site-check.png" width="1280" height="800" loading="lazy" alt="Reports API returning 200 during the baseline and 403 during the comparison"></a>
+      <figcaption><a href="#security">Run a QA site check</a></figcaption>
+    </figure>
+    <figure>
+      <a href="./screens/05-expiry.png"><img src="./screens/05-expiry.png" width="1280" height="800" loading="lazy" alt="Simulator showing the sample token expired at 30 minutes"></a>
+      <figcaption><a href="#sample">JWT expiry tutorial</a></figcaption>
     </figure>
   </div>
 </section>

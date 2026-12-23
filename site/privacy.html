@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Privacy policy · Auth Token Lab</title>
+  <meta name="description" content="What Auth Token Lab reads on a QA tab, how long it keeps tokens and what happens to clipboard copies and saved site changes.">
+  <link rel="icon" href="./icons/lab-32.png">
+  <link rel="stylesheet" href="./guide.css">
+</head>
+<body>
+  <a class="skip" href="#privacy">Skip to privacy policy</a>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="./index.html"><img src="./icons/lab-128.png" width="36" height="36" alt="">Auth Token Lab</a>
+      <span class="kicker">Chrome extension &amp; website</span>
+    </div>
+  </header>
+  <div class="wrap layout">
+    <a class="browse" href="#topics">Browse topics ↓</a>
+    <nav id="topics" aria-label="On this page" tabindex="-1">
+      <strong>On this page</strong>
+      <a href="#privacy">Privacy policy</a>
+      <a href="#access">What the extension reads</a>
+      <a href="#retention">How to clear data</a>
+      <a href="#sharing">What can leave the extension</a>
+      <a href="#limited-use">Limited Use</a>
+      <a href="#website">Website and support</a>
+      <a href="./index.html">← Back to guide</a>
+    </nav>
+    <main>
+      <section id="privacy">
+        <span class="kicker">Last updated <time datetime="2026-12-23">23 December 2026</time></span>
+        <h1>Privacy policy</h1>
+        <p>Auth Token Lab helps you test authentication on a QA site you have permission to use. It processes your test data locally in Chrome. The extension has no analytics, sends no test data to its developer or an AI service, and does not sell or use your data for advertising.</p>
+        <aside><strong>Use a test account in a separate Chrome profile.</strong> Tokens can grant access to an account. Clipboard copies and changes to a site’s own storage or cookies can outlast your test.</aside>
+      </section>
+      <section id="access">
+        <h2>What the extension reads</h2>
+        <p><strong>When you open the toolbar on a site,</strong> Auth Token Lab checks the selected tab and reads resource URLs and timing from that page to group API requests. It uses tab and document identifiers to keep the separate window linked. QA site checks compare counts, available HTTP status codes and the outcomes you record.</p>
+        <p><strong>Enable on this tab</strong> starts reading outgoing fetch and XHR request headers for the selected site. The extension looks for Bearer tokens in the Authorization header. It keeps the latest token for up to 20 APIs, the ten most recent changes, request times and counts, and the last method, host and path for each API. The path can contain identifiers. It omits the query string and does not read request or response bodies. Additional API hosts require your approval.</p>
+        <p><strong>Find tokens</strong> scans the site’s local and session storage, including nested values, for likely tokens. You can also open a specific key. <strong>Include cookies</strong> requires cookie and site access and can include HttpOnly cookies. The extension handles names, values, cookie attributes and, for review and undo, the full selected entry. An entry can include unrelated profile data.</p>
+        <p><strong>Tokens you enter or inspect</strong> can include account identifiers, email addresses, roles and expiry dates. The extension decodes JWT claims locally to explain or compare them. It cannot verify a signature or confirm access.</p>
+      </section>
+      <section id="retention">
+        <h2>How to clear data</h2>
+        <p>Captured tokens, storage results and undo records use Chrome’s in-memory session storage. They can survive a closed popup or a page reload. With site access, capture can wait for a sign-in redirect to return. Pausing keeps the current data.</p>
+        <ul class="steps">
+          <li><strong>Stop reading</strong> clears captured tokens and stops automatic copying. Use <strong>Turn off shortcut</strong> to remove clipboard permission.</li>
+          <li><strong>Undo</strong> any storage changes you want to reverse while the entry still matches. Then choose <strong>Finish</strong> to discard storage results and undo records. This releases cookie access. Host access is released when capture and any cookie work have ended.</li>
+          <li><strong>Clear session</strong> ends both activities and clears the current window’s test data. Closing the QA tab or exiting Chrome also clears the associated capture and storage records. The extension checks for an hour of inactivity when it next processes a relevant event or action. A site name and end status can remain in session memory to explain why work stopped.</li>
+        </ul>
+        <p>Manually assigned samples, optional recent saves, aliases and activity history stay in the window where you entered them. Close that window to discard them. An isolated API index in the page can remain for up to five minutes after the last scan.</p>
+      </section>
+      <section id="sharing">
+        <h2>What can leave the extension</h2>
+        <p><strong>Site changes.</strong> Confirming an edit writes to the site’s own storage or cookies. Other tabs can see shared changes. The site or browser may use the new values in requests to its servers, including after a reload. Ending a session does not restore them. The separate missing-entry check deletes a key without an undo option.</p>
+        <p><strong>Clipboard and reports.</strong> You choose what to copy. Automatic copying starts off and can replace your clipboard with new tokens for one API even when the popup is closed. A cURL command with a token includes the exact request path. Other apps, clipboard history or synced devices may retain copies. Clear them separately. Review any report before sharing it. The extension does not send reports or run copied commands.</p>
+      </section>
+      <section id="limited-use">
+        <h2>Limited Use</h2>
+        <p>Auth Token Lab uses information obtained through Chrome APIs only for the authentication tests you choose. Its use of this information complies with the <a href="https://developer.chrome.com/docs/webstore/program-policies/limited-use">Chrome Web Store User Data Policy, including the Limited Use requirements</a>.</p>
+      </section>
+      <section id="website">
+        <h2>Website and support</h2>
+        <p>The online demo uses built-in samples. The website has no analytics or access to extension sessions. <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection">GitHub Pages logs visitors’ IP addresses</a> for security when serving this site and downloads.</p>
+        <p>For general privacy questions, contact the maintainer through <a href="https://github.com/kostyrko/Auth-Token-Lab/issues">GitHub Issues</a>. Posts are public. Keep credentials, private URLs, screenshots of real data and personal details out of your report.</p>
+      </section>
+      <footer><a href="./index.html">← Back to guide</a><a href="#privacy">Back to top ↑</a></footer>
+    </main>
+  </div>
+</body>
+</html>

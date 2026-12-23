@@ -9,6 +9,7 @@ describe("extension package", () => {
       manifest_version: 3,
       name: "Auth Token Lab",
       version,
+      description: expect.any(String),
       minimum_chrome_version: "109",
       background: { service_worker: "install.js" },
       action: {
@@ -33,6 +34,16 @@ describe("extension package", () => {
       optional_host_permissions: ["http://*/*", "https://*/*"],
       content_security_policy: { extension_pages: expect.any(String) },
     });
+  });
+
+  it("requires a store description at the top level, independently of the shortcut", () => {
+    for (const description of [undefined, "  ", "x".repeat(133)]) {
+      const invalid = JSON.parse(JSON.stringify({ ...manifest, description }));
+      expect(() => validatePackage("dist", invalid)).toThrow("Chrome Web Store descriptions");
+    }
+    expect(() =>
+      validatePackage("dist", { ...manifest, description: "x".repeat(132) }),
+    ).not.toThrow();
   });
 
   it("restricts scripts, styles and images to the package and blocks connections", () => {

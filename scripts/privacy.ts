@@ -48,6 +48,8 @@ function expectedManifest(version: string) {
     manifest_version: 3,
     name: "Auth Token Lab",
     version,
+    description:
+      "See which Bearer token your QA tab sends to each API, compare JWT claims and test changes to saved tokens.",
     minimum_chrome_version: "109",
     background: { service_worker: "install.js" },
     action: {

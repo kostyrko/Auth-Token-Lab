@@ -130,6 +130,11 @@ aside code {
   color: var(--muted);
   font-size: 14px;
 }
+.boundary + .boundary {
+  margin-top: 16px;
+  padding-top: 0;
+  border-top: 0;
+}
 .lab {
   background: var(--paper);
   border: 1px solid var(--line);

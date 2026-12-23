@@ -11,6 +11,12 @@ export function validatePackage(directory: string, metadata: typeof manifest) {
     assert(file?.isFile() && file.size > 0, `Missing or empty extension file: ${path}`);
   }
 
+  assert(
+    typeof metadata.description === "string" &&
+      metadata.description.trim().length > 0 &&
+      metadata.description.length <= 132,
+    "Chrome Web Store descriptions must contain 1 to 132 characters",
+  );
   requireFile(metadata.action.default_popup);
   requireFile(metadata.background.service_worker);
   for (const file of ["capture.js", "site-tokens.js", "copy.html", "copy.js"]) requireFile(file);
