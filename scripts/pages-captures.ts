@@ -14,6 +14,25 @@ import {
 } from "../tests/extension/qa-tab.ts";
 import { action, guideOpened } from "../tests/scenario-runner.ts";
 
+// The system font varies by runner. Preserve the two lines separated by <br>
+// and keep the original size whenever both fit beside the extension.
+export async function fitGalleryHeading(heading: Locator, name: string) {
+  const minimum = 56;
+  const fits = await heading.evaluate(async (element: HTMLElement, minSize) => {
+    await document.fonts.ready;
+    const style = getComputedStyle(element);
+    for (let size = Number.parseFloat(style.fontSize); size >= minSize; size--) {
+      element.style.fontSize = `${size}px`;
+      const height = element.getBoundingClientRect().height;
+      const twoLines = 2 * Number.parseFloat(style.lineHeight);
+      if (Math.abs(height - twoLines) < 1 && element.scrollWidth <= element.clientWidth)
+        return true;
+    }
+    return false;
+  }, minimum);
+  assert(fits, `${name}: heading cannot fit on two lines at ${minimum}px or larger`);
+}
+
 export async function captureScreens(output: string) {
   const path = realpathSync("dist");
   const origin = "http://qa.example.test";
@@ -111,10 +130,7 @@ export async function captureScreens(output: string) {
           <footer>Sample data</footer>
         </main>
         <img class="screen" src="data:image/png;base64,${screen.toString("base64")}">`);
-        assert(
-          await stage.locator("h1").evaluate((h) => h.getBoundingClientRect().height < 160),
-          "Heading wraps",
-        );
+        await fitGalleryHeading(stage.locator("h1"), name);
         const image = await stage.screenshot({ path: join(output, `${name}.png`) });
         assert.equal(image.readUInt32BE(16), 1280);
         assert.equal(image.readUInt32BE(20), 800);
