@@ -10,10 +10,42 @@ const output = resolve("_site");
 const { version } = metadata;
 assert.match(version, /^\d+\.\d+\.\d+$/);
 const read = (file: string) => readFileSync(file, "utf8").replaceAll("\r\n", "\n");
+const guide = read("public/guide.html");
+const screenshots = [
+  "01-latest.png",
+  "02-compare.png",
+  "03-storage.png",
+  "04-site-check.png",
+  "05-expiry.png",
+];
+const sharedFiles = ["guide.css", metadata.icons["32"], metadata.icons["128"]];
+const siteAssets = [...sharedFiles, "pages.css", ...screenshots.map((name) => `screens/${name}`)];
+
+// Refresh stable asset URLs on release without changing the offline package.
+function writePage(name: string, html: string) {
+  for (const path of siteAssets) {
+    html = html.replaceAll(`"./${path}"`, `"./${path}?v=${version}"`);
+  }
+  writeFileSync(join(output, name), html);
+}
+
+// Keep the interactive demo's instructions identical to the packaged tutorials.
+function demoTutorials(html: string) {
+  for (const id of ["sample", "apis"]) {
+    const marker = `<!-- tutorial-${id} -->`;
+    assert.equal(html.split(marker).length, 2, `Expected one demo marker: ${marker}`);
+    const section = guide.split(`<section id="${id}">`)[1]?.split("</section>")[0];
+    const heading = section?.match(/<h2>(.*?)<\/h2>/)?.[1];
+    const steps = section?.match(/<ol class="steps">([\s\S]*?)<\/ol>/)?.[1];
+    assert(heading && steps, `Missing tutorial heading or steps: ${id}`);
+    html = html.replace(marker, () => `<h1>${heading}</h1>\n        <ol>${steps}</ol>`);
+  }
+  return html;
+}
 
 // Derive the public edition from the packaged guide. Fail if an insertion point drifts.
 function publicGuide() {
-  let html = read("public/guide.html");
+  let html = guide;
   function replace(anchor: string, value: string) {
     assert.equal(html.split(anchor).length, 2, `Expected one guide anchor: ${anchor}`);
     html = html.replace(anchor, () => value);
@@ -37,27 +69,29 @@ function publicGuide() {
   replace(
     "</nav>",
     `  <a href="#changelog">Changelog</a>
+      <a href="./privacy.html">Privacy policy</a>
     </nav>`,
   );
   for (const example of ["example", "demo"]) {
     replace(`./popup.html#${example}`, `./demo.html#${example}`);
   }
-  replace("Quick start · 2 minutes", "Interactive demo · 2 minutes");
-  replace("Try a sample token", "Try without installing");
+  replace("Try the tutorials", "Try without installing");
   replace(
     "<!-- online-scope -->",
-    '<p><strong>In the online demo</strong> you can use built-in examples, the simulator, sample storage and history. <a href="#download">Install the extension</a> to run QA site checks on the page you select.</p>',
+    '<p><strong>In the online demo</strong> you can try <a href="#sample">JWT expiry</a> and <a href="#apis">Shared tokens</a> with built-in examples. <a href="#download">Install the extension</a> for all three tasks above.</p>',
   );
   const downloads = read("site/downloads.html").replaceAll("{{version}}", version);
-  replace('<section id="tab">', `${downloads}\n      <section id="tab">`);
   const changes = read("site/changelog.html");
   assert.equal(
     changes.match(/<dt>([^<]+)<\/dt>/)?.[1],
     version,
     "Update the changelog for this version",
   );
-  replace("<footer>", `${changes}\n      <footer>`);
-  replace("Auth Token Lab · Offline guide", `Auth Token Lab · v${version}`);
+  replace("<footer>", `${downloads}\n${changes}\n      <footer>`);
+  replace(
+    "Auth Token Lab · Offline guide",
+    `Auth Token Lab · v${version} · <a href="./privacy.html">Privacy policy</a>`,
+  );
   assert(!html.includes("./popup.html") && !html.includes("{{version}}"));
   return html;
 }
@@ -89,28 +123,24 @@ function zipExtension(folder: string) {
   return `downloads/${name}`;
 }
 
-await build({ mode: "pages", build: { outDir: output, emptyOutDir: true } });
+await build({
+  mode: "pages",
+  build: { outDir: output, emptyOutDir: true },
+  plugins: [
+    { name: "guide-tutorials", transformIndexHtml: { order: "pre", handler: demoTutorials } },
+  ],
+});
 for (const folder of ["icons", "downloads", "screens"]) mkdirSync(join(output, folder));
-for (const path of ["guide.css", "icons/lab-32.png", "icons/lab-128.png"])
-  copyFileSync(join("public", path), join(output, path));
+for (const path of sharedFiles) copyFileSync(join("public", path), join(output, path));
 copyFileSync("site/pages.css", join(output, "pages.css"));
-writeFileSync(join(output, "index.html"), publicGuide());
+writePage("privacy.html", read("site/privacy.html"));
+writePage("demo.html", read(join(output, "demo.html")));
+writePage("index.html", publicGuide());
 const archive = zipExtension("dist");
 await captureScreens(join(output, "screens"));
 
 // Reject source maps, logs, copied extension files or other accidental publication.
-const allowed = new Set([
-  "index.html",
-  "guide.css",
-  "pages.css",
-  "demo.html",
-  "icons/lab-32.png",
-  "icons/lab-128.png",
-  "screens/jwt.png",
-  "screens/sessions.png",
-  "screens/expiry.png",
-  archive,
-]);
+const allowed = new Set(["index.html", "privacy.html", "demo.html", ...siteAssets, archive]);
 const files = readdirSync(output, { recursive: true, withFileTypes: true });
 for (const file of files) {
   if (file.isDirectory()) continue;

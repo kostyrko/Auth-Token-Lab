@@ -33,9 +33,9 @@
 }
 .gallery {
   display: grid;
-  gap: 16px;
+  gap: 24px 18px;
   margin-top: 21px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .gallery figure {
   border: 0;
@@ -43,7 +43,10 @@
   background: none;
   margin: 0;
 }
-.gallery a {
+.gallery figure:first-child {
+  grid-column: 1 / -1;
+}
+.gallery figure > a {
   display: block;
   border-radius: 12px;
   cursor: zoom-in;
@@ -71,14 +74,5 @@
   }
   .gallery {
     grid-template-columns: 1fr;
-  }
-  .gallery figure {
-    max-width: 380px;
-    margin-inline: auto;
-  }
-}
-@media (max-height: 580px) {
-  nav {
-    position: static;
   }
 }

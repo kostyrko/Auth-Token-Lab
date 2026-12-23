@@ -89,8 +89,8 @@ function consentDetails() {
   for (const text of [
     "Only this tab and this site, and only after you enable it.",
     "It reads the Authorization header of the app’s own API requests and keeps Bearer tokens only. Other sign-in values are discarded.",
-    "Tokens stay in browser memory. They are never written to disk, history or exports, and never sent anywhere.",
-    "Everything is cleared when you stop, close the tab, leave the site or close the browser, or after an hour without opening this tool.",
+    "Captured tokens stay in Chrome’s session memory, outside History and reports. Clipboard copies and changes you make in Storage can persist.",
+    "Stop reading, closing the tab or exiting Chrome clears captured tokens. Reading can wait through sign-in with host access. The next capture event or interaction checks for an hour of inactivity.",
     "It doesn’t read passwords, cookies or site storage, and it never changes a request.",
     "It can’t see tokens kept in cookies, sent over WebSockets, or added by the site’s own service worker.",
   ])
@@ -838,7 +838,7 @@ export function createLatestTokens(page: {
       box.append(
         el(
           "p",
-          `This page also calls ${hosts.join(", ")}. Chrome needs your permission before tokens sent there can be read. It is removed when you stop.`,
+          `This page also calls ${hosts.join(", ")}. Chrome needs your permission before tokens sent there can be read. Stop reading and finish any cookie work to release host access.`,
           "small",
         ),
         btn("Allow these API hosts", () => {

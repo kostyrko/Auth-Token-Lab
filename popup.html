@@ -43,24 +43,22 @@
       <button id="open-guide" type="button" class="primary" title="Read the full guide and try the tutorials">Open guide</button>
       <button id="close-guide" type="button" autofocus>Close</button>
     </div>
-    <h3>See the token your app sends</h3>
-    <p>In Tokens, choose Enable on this tab under Latest token per API. Use your QA site, then pick an API to copy its latest token or read its claims. Reading continues when this popup closes. Stop reading clears the tokens.</p>
-    <h3>Change a saved token</h3>
-    <p>In Storage, Find tokens lists what your site keeps in the browser. Replace, break or remove one, reload the page and see how the app reacts. Then choose Undo. These changes are real, so use a test account.</p>
-    <h3>Check your QA site</h3>
-    <p>Choose Separate window, then QA site checks. Compare one action before and after a test condition. Check your team’s server evidence before deciding whether protected data was released.</p>
-    <h3>Read a token</h3>
-    <p>In Tokens, choose Inspect token. Paste a test value with or without Bearer, or try the example JWT. Compare two JWTs shows which permissions and dates changed. Reveal shows a value for 10 seconds.</p>
-    <h3>Save your own tokens per API</h3>
-    <p>On your QA site, open Separate window first. In Test this tab, choose an API and paste its QA token. You’ll see the last token you saved for that API. Refresh APIs never collects tokens.</p>
-    <p>Open JWT claims → Show full JWT to see the header and payload for 30 seconds. These fields can include personal data.</p>
+    <h3>Latest token per API</h3>
+    <p>In Tokens, choose Enable on this tab. Use your QA site, then pick an API to see the last Bearer token the app sent. Reading continues when this popup closes. Stop reading clears captured tokens.</p>
+    <h3>Test this tab</h3>
+    <p>Open a Separate window first. In Tokens → Test this tab, choose an API and save a QA token your team supplied. The assignment stays in this window and leaves the app’s requests unchanged. Stop testing clears your assignments.</p>
     <p>After saving lets you copy on each save for one API. Keep my last 10 test tokens lets you revisit earlier saves in this window. Both options start off. Clipboard copies can outlast the session.</p>
-    <h3>Check how a site recovers</h3>
-    <p>Storage lets you preview a key by name. Remove entry changes the site and may sign you out. Try the same action again and record what happens.</p>
-    <h3>Check expiry</h3>
-    <p>Simulate moves a copy of the clock. T0 is the test start. A token can be used from nbf until just before exp. Only the server can confirm access.</p>
-    <h3>Explore sample data</h3>
-    <p>The expiry and shared token tutorials, Simulator and Demo cookies use examples or a local clock. Switching modes clears this session. Copies already in your clipboard remain.</p>
+    <h3>Tokens saved by this site</h3>
+    <p>In Storage, choose Find tokens. Include cookies asks for permission. Confirmed edits change the site and can persist. Use a test account and choose Undo before Finish.</p>
+    <h3>Test a missing entry</h3>
+    <p>In Storage, preview the key by name. Remove entry deletes it without an undo and may sign you out. Try the same action again and record what happens.</p>
+    <h3>Run a QA site check</h3>
+    <p>In a Separate window, choose Tokens → QA site checks. Compare one action before and after a test condition. Check your team’s server evidence before deciding whether protected data was released.</p>
+    <h3>Read a token or compare JWTs</h3>
+    <p>In Tokens → Inspect token, paste a test value with or without Bearer, or try the example JWT. Compare two JWTs shows which permissions and dates changed. Reveal shows a value for 10 seconds.</p>
+    <p>For a JWT you assigned, open JWT claims → Show full JWT to see the header and payload for 30 seconds. These fields can include personal data.</p>
+    <h3>Try the tutorials</h3>
+    <p>Choose Open guide, then JWT expiry or Shared tokens. Both use built-in examples. Switching to Demo clears the current session. Simulate expiry moves a test clock. The sample is usable from nbf until just before exp. Only the server can confirm access.</p>
   </dialog>
 </body>
 </html>

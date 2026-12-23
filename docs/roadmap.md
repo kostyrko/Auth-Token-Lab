@@ -1,6 +1,6 @@
 # Roadmap · Which token belongs to this API?
 
-**Top priority for Auth Token Lab · Available in 0.7.0, pilot pending.** A tester enables the extension for the current tab on an authorized QA site, chooses an API, then reads the claims or copies the last token the app sent to that API. It works without pasting a token, changing the application or installing a site-specific integration. [How it works and what the evidence covers](decisions/ATL-034.md).
+**Top priority for Auth Token Lab · Available in 0.7.0, pilot pending.** A tester enables the extension for the current tab on an authorized QA site, chooses an API, then reads the claims or copies the last token the app sent to that API. It works without pasting a token, changing the application or installing a site-specific integration. [How it works](../README.md#see-the-latest-token-each-api-was-sent).
 
 **Why this matters.** The app can renew a session and start using a different token while the page stays open. Someone investigating a failed download with an old copy would look at the wrong permissions.
 
@@ -20,13 +20,13 @@ The comparison covers the local 0.7.0 build and the features advertised in the [
 | Local JWT decoding                                         | **Available**            | Read a captured or supplied JWT, search and explain its claims and compare two JWTs. The viewer does not verify signatures or access.                                                                                       |
 | Expiration status, countdown and alerts                    | **Available**            | See the countdown and up to two warnings per token while the extension is open. There are no background alerts.                                                                                                             |
 | Toolbar access, offline use and three themes               | **Available**            | Open the popup, work locally and choose System, Light or Dark.                                                                                                                                                              |
-| Local storage of tokens and settings                       | **Different by design**  | Captured tokens stay in Chrome's session memory until you stop, close the tab or leave the site. Tokens you paste stay in one window. Nothing is written to disk. Persistent storage is outside the current plan.           |
+| Local storage of tokens and settings                       | **Different by design**  | Captured tokens stay in Chrome's session memory. Manually assigned samples stay in one window. Confirmed edits to site storage and clipboard copies can persist.                                                            |
 
 ### Requirements beyond the listing
 
 - **Auth Token Lab requirements.** Explicit opt-in for one tab, a separate latest token for each API, no application changes and the same captured tokens in the popup and separate window. The listing does not establish those guarantees. Tokens you paste stay in the window where you pasted them.
 - **Other reference.** The supplied screenshots show **Bearer Token Grabber**. Quick copy by keyboard, **Copy as cURL** and **Get New Token** come from those screenshots. The first two are **available**. The third is **partial**. **Refresh APIs** only updates the service list.
-- **Existing QA tools.** The [eight site checks](qa/site-checks.md#choose-a-check), guided exercises and **Compare** address separate testing needs. They do not close any missing or partial feature above.
+- **Existing QA tools.** The [eight site checks](../README.md#which-vulnerability-does-each-check-cover), guided exercises and **Compare** address separate testing needs. They do not close any missing or partial feature above.
 
 ### How to read each feature
 
@@ -52,12 +52,12 @@ For the existing workflows, see the [linked-window tests](../tests/extension/sep
 ## What you can test today
 
 - **Which token did the app send to Reports?** Use [Latest token per API](../README.md#see-the-latest-token-each-api-was-sent) to copy it, read its claims or see what changed since the last one.
-- **Did the service protect the report?** Use [QA site checks](qa/site-checks.md) to compare one action on a real QA page before and after the test condition. The app supplies that condition. The extension measures new request counts and available HTTP codes, compares the screen with the tester’s expectation and lets the tester record independent evidence. Missing evidence stays pending.
-- **Which risk does each check cover?** The [eight-check guide](qa/site-checks.md#choose-a-check) maps session expiry, shared sessions, restricted roles, inconsistent authorization, recovery, cookie lifetime, invalid state and storage removal to the behavior and evidence to verify.
+- **Did the service protect the report?** Use [QA site checks](../README.md#run-a-check-on-your-qa-site) to compare one action on a real QA page before and after the test condition. The app supplies that condition. The extension measures new request counts and available HTTP codes, compares the screen with the tester’s expectation and lets the tester record independent evidence. Missing evidence stays pending.
+- **Which risk does each check cover?** The [eight-check guide](https://kostyrko.github.io/Auth-Token-Lab/#checks) maps session expiry, shared sessions, restricted roles, inconsistent authorization, recovery, cookie lifetime, invalid state and storage removal to the behavior and evidence to verify.
 - **Which services did the app call?** [Separate window](../README.md#keep-the-api-list-open-while-you-test) checks the original tab again. Switching tabs leaves the target alone. Each window has its own QA tokens, settings and history.
 - **Which token did I save for Reports?** [Test this tab](../README.md#copy-a-qa-token-for-one-api) shows the selected API, source, time supplied, expiry and both copy formats. Replacing Reports leaves Web alone. **After saving** optionally copies the new value for that API.
 - **Did my role change?** Turn on [Recent test tokens](../README.md#revisit-an-earlier-token) to keep the last ten saves in memory. Open **JWT claims** on a saved token for common permissions and dates. **Show full JWT** reveals custom fields for 30 seconds. Only the server can establish which access it granted.
 - **What happens when the app loses a setting or session entry?** [Storage](../README.md#test-a-missing-entry) previews and removes one named local or session storage entry on the QA site after confirmation. The tester records the observed behavior. A sign-in redirect disconnects the page but leaves the outcome choices available in that view.
 - **What should I expect?** Simulator, History and Export distinguish what happened in an exercise from whether it matched the expectation. **Compare** shows what changed between two snapshots, and **Generate tests** prepares a test plan.
 
-Use synthetic tokens and loopback fixtures for automated regression tests. Use approved QA accounts for site checks. Exclude token values, claims, site identifiers and storage names from shared reports. See the [privacy checks](qa/ATL-023.md) and [storage decision](decisions/ATL-029.md).
+Use synthetic tokens and loopback fixtures for automated regression tests. Use approved QA accounts for site checks. Exclude token values, claims, site identifiers and storage names from shared reports. See the [privacy policy](../site/privacy.html) and [local checks](../README.md#local-checks).

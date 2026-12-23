@@ -1,0 +1,75 @@
+/* Keep the extension workspace at native size in each website gallery image. */
+body {
+  margin: 0;
+  color: #f3fbff;
+  font:
+    450 26px / 1.45 system-ui,
+    sans-serif;
+  background:
+    radial-gradient(ellipse at 86% 0%, #126c79, transparent 56%),
+    radial-gradient(ellipse at 80% 101%, #324a98, transparent 45%), #0b1c32;
+}
+body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, #a5eaff44 1.2px, transparent 1.4px) 0 0 / 24px 24px;
+  mask-image: linear-gradient(90deg, transparent 27%, black 70%);
+}
+main {
+  position: absolute;
+  inset: 64px auto 68px 72px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 530px;
+}
+header,
+footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+header {
+  font-size: 30px;
+  letter-spacing: -0.035em;
+  font-weight: 720;
+}
+h1 {
+  margin: 0;
+  font-size: 69px;
+  font-weight: 710;
+  letter-spacing: -0.035em;
+  line-height: 1.06;
+}
+span {
+  color: #76eedb;
+}
+p {
+  margin: 28px 0 0;
+  max-width: 485px;
+  text-wrap: pretty;
+  color: #c3d6e8;
+}
+footer {
+  font-size: 16px;
+  font-weight: 680;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #b6cddd;
+}
+footer::before {
+  content: "";
+  width: 48px;
+  height: 3px;
+  background: linear-gradient(90deg, #76eedb, #8199ff);
+}
+.screen {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  right: 68px;
+  border-radius: 16px;
+  outline: 1px solid #90defd60;
+  box-shadow: 0 22px 56px #020e24a6;
+}

@@ -19,8 +19,20 @@ test("the built-in JWT crosses the expiry boundary in a local simulation", async
   await action(page, "Reset demo").click();
   await expect(main.getByText("reports:download")).toBeVisible();
   await page.getByRole("link", { name: "Back to guide" }).click();
-  await expect(page).toHaveURL(new URL("./index.html", page.url()).href);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(new URL("./index.html#sample", page.url()).href);
+  await expect(page.locator("#sample h2")).toBeInViewport();
+});
+
+test("switching tutorials also changes the return link, including after Back", async ({ page }) => {
+  await page.goto("./demo.html#example");
+  const back = page.getByRole("link", { name: "Back to guide" });
+  await page.getByRole("link", { name: "Shared tokens" }).click();
+  await expect(back).toHaveAttribute("href", "./index.html#apis");
+  await expect(page.locator("aside h1:visible")).toHaveText("Split a shared token");
+  await page.goBack();
+  await expect(back).toHaveAttribute("href", "./index.html#sample");
+  await expect(page.locator(".choices a[aria-current]")).toHaveText("JWT expiry");
+  await expect(page.locator("main")).toContainText("reports:download");
 });
 
 test("the Simulator tab keeps the example’s clock and both results across Time and HTTP", async ({

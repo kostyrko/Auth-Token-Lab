@@ -119,6 +119,7 @@ figcaption {
   margin-block: 42px;
 }
 nav {
+  scroll-target-group: auto;
   align-self: start;
   position: sticky;
   top: 24px;
@@ -140,15 +141,50 @@ nav a {
   font-weight: 530;
   font-size: 15px;
 }
-nav a:first-of-type {
-  color: var(--accent);
-  font-weight: 720;
-}
 nav a:hover,
 nav a:focus-visible {
   background: var(--soft);
   border-color: var(--accent);
   color: var(--accent);
+}
+/* A fragment can point inside a topic. Keep its parent selected even when
+   the next heading is already visible. With no fragment, follow the scroll. */
+body:has(#start:target) nav a[href="#start"],
+body:has(#latest:target, #changes:target, #reads:target) nav a[href="#latest"],
+body:has(#tab:target) nav a[href="#tab"],
+body:has(#saved:target) nav a[href="#saved"],
+body:has(#storage:target) nav a[href="#storage"],
+body:has(#site:target) nav a[href="#site"],
+body:has(#security:target) nav a[href="#security"],
+body:has(#checks:target) nav a[href="#checks"],
+body:has(#evidence:target, #verdicts:target) nav a[href="#evidence"],
+body:has(#self-check:target) nav a[href="#self-check"],
+body:has(#inspect:target, #full-jwt:target, #explain:target, #compare:target, #copy:target)
+  nav
+  a[href="#inspect"],
+body:has(#sample:target) nav a[href="#sample"],
+body:has(#apis:target) nav a[href="#apis"],
+body:has(#time:target) nav a[href="#time"],
+body:has(#http:target) nav a[href="#http"],
+body:has(#cookies:target) nav a[href="#cookies"],
+body:has(#results:target) nav a[href="#results"],
+body:has(#labs:target) nav a[href="#labs"],
+body:has(#status:target) nav a[href="#status"],
+body:has(#help:target) nav a[href="#help"],
+body:has(#download:target) nav a[href="#download"],
+body:has(#screenshots:target) nav a[href="#screenshots"],
+body:has(#changelog:target) nav a[href="#changelog"],
+body:has(#privacy:target) nav a[href="#privacy"],
+body:has(#access:target) nav a[href="#access"],
+body:has(#retention:target) nav a[href="#retention"],
+body:has(#sharing:target) nav a[href="#sharing"],
+body:has(#limited-use:target) nav a[href="#limited-use"],
+body:has(#website:target) nav a[href="#website"],
+:where(body:not(:has(:target))) nav a:is(:target-current) {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--soft);
+  font-weight: 720;
 }
 main {
   min-width: 0;
@@ -184,6 +220,9 @@ h3 {
 [id] {
   scroll-margin-top: 28px;
 }
+#reads {
+  scroll-margin-top: 110px;
+}
 section + section {
   padding-top: 36px;
   margin-top: 36px;
@@ -200,6 +239,7 @@ details p {
   margin-top: 8px;
 }
 .hero {
+  margin-bottom: 32px;
   background: radial-gradient(ellipse at 98% 20%, #115362, transparent 70%), #10223a;
   color: #f4fbff;
   padding: clamp(24px, 3vw, 42px);
@@ -270,12 +310,12 @@ details p {
   padding: 9px 14px;
   font-size: 15px;
 }
-.routes .button[target] {
+.routes .button + .button {
   background: transparent;
   border: 1px solid #6f9fa9;
   color: #b7fcff;
 }
-.routes .button[target]:hover {
+.routes .button + .button:hover {
   background: #18434b;
 }
 .sample {
@@ -380,11 +420,16 @@ aside {
   border-top: 1px solid var(--border);
 }
 .reference dt {
+  grid-column: 1;
   font-weight: 640;
   padding-right: 22px;
 }
 .reference dd {
+  grid-column: 2;
   color: var(--subtle);
+}
+.reference dd > p:first-child {
+  margin-top: 0;
 }
 .mapping {
   display: grid;
@@ -524,15 +569,35 @@ footer {
     font-size: 14px;
   }
 }
-@media (max-width: 920px) {
+@media (min-width: 921px) and (max-height: 950px) {
+  nav {
+    top: 12px;
+    max-height: calc(100vh - 24px);
+  }
+  nav a {
+    padding-block: clamp(4px, calc(2vh - 11px), 7px);
+    font-size: 14px;
+    line-height: 1.35;
+  }
+}
+@media (max-width: 920px), (max-height: 600px) {
   .layout {
     display: block;
     margin-top: 16px;
   }
   .browse {
-    display: inline-block;
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--bg);
+    padding-block: 9px;
+    border-bottom: 1px solid var(--border);
     font-weight: 650;
     margin-bottom: 16px;
+  }
+  [id] {
+    scroll-margin-top: 56px;
   }
   nav {
     position: static;

@@ -7,7 +7,7 @@ on their QA site and decide what evidence they still need. It also shows
 the latest token each API was sent, on a tab you choose, with nothing to
 paste and no change to the app.
 
-[Download for Chrome](https://kostyrko.github.io/Auth-Token-Lab/#download) · [QA site checks and risks](docs/qa/site-checks.md) · [Try the sample tutorials](https://kostyrko.github.io/Auth-Token-Lab/demo.html#example) · [Online guide](https://kostyrko.github.io/Auth-Token-Lab/)
+[Download for Chrome](https://kostyrko.github.io/Auth-Token-Lab/#download) · [QA site checks and risks](#run-a-check-on-your-qa-site) · [Try the sample tutorials](https://kostyrko.github.io/Auth-Token-Lab/demo.html#example) · [Online guide](https://kostyrko.github.io/Auth-Token-Lab/)
 
 ## See the latest token each API was sent
 
@@ -60,10 +60,11 @@ the app's own requests in one tab. It keeps the newest one for each API.
 on. It doesn't prove that the server accepted it. The extension can't see
 tokens in cookies, WebSocket messages, embedded pages from another site or
 requests made by the site's own service worker. It lists up to 20 APIs.
-Tokens stay in browser memory until you stop, choose **Clear session**, close
-the tab, leave the site or close Chrome. They are also dropped after an hour
-without opening the extension. Copies in your clipboard remain.
-See [the evidence behind this feature](docs/decisions/ATL-034.md).
+Captured tokens stay in Chrome's session memory until you stop reading,
+clear the session, close the tab or exit Chrome. With host access the session
+can wait through sign-in. The next capture event or interaction checks for
+an hour of inactivity. Clipboard copies and confirmed site changes can persist.
+See [what the reader collects and keeps](https://kostyrko.github.io/Auth-Token-Lab/#reads).
 
 ## Find and change tokens the site saved
 
@@ -93,8 +94,8 @@ can't see tokens in IndexedDB, in the page's memory or in partitioned cookies.
 ## Run a check on your QA site
 
 [Install the extension](#install) in a test profile. Check the version in the footer.
-This page describes **v0.7.0**. The latest token per API, JWT comparison
-and PASS, FAIL or INCONCLUSIVE results are new in that version.
+This page describes **v0.7.1**. See the [privacy policy](site/privacy.html)
+for what the extension reads, changes and retains.
 Pick a repeatable action on an authorized QA page that stays open, such as
 previewing a test report. Ask your team what the role should be allowed
 to do and when access should end.
@@ -128,7 +129,7 @@ expected behavior, the evidence to keep and how to reset afterwards.
 The screen can match your expectation while the server outcome stays
 **Pending**. An HTTP 200 might be a sign-in page. Confirm whether the
 server sent protected data and whether the app already renewed the
-session. See the [walkthrough and report template](docs/qa/site-checks.md).
+session. See the [walkthrough](https://kostyrko.github.io/Auth-Token-Lab/#security) and [sample report](https://kostyrko.github.io/Auth-Token-Lab/#results).
 
 ## Which vulnerability does each check cover?
 
@@ -432,11 +433,11 @@ export previews and clears Compare snapshots, undo state and test selections.
 It also clears recent tokens and resets both token settings. Current
 assignments stay available. System clipboard copies remain.
 
-**Clear session** also discards samples and mappings. Closing the popup
-ends the session, including its settings. Reopening it can rediscover
-services without restoring any assigned samples. **Latest token per API**
-is the exception. It keeps reading the enabled tab after the popup closes,
-until you choose **Stop reading** or **Clear session** or close the tab.
+**Clear session** also discards samples, mappings, captured tokens and
+storage undo data. Closing the popup discards its manual assignments.
+**Latest token per API** and **Tokens saved by this site** can stay active.
+Choose **Stop reading** to end capture. Use **Undo** before **Finish** in
+Storage if you want to reverse a change. Clearing data never rolls back edits.
 
 An isolated mapping of service IDs contains no tokens. It may remain in
 the document for up to five minutes after the last read. **Stop**
@@ -458,16 +459,15 @@ The [manifest](public/manifest.json) requests `activeTab`, `offscreen`,
 `scripting`, `storage` and `webRequest`. `storage` holds tokens in memory
 only. `webRequest` reads request headers on a tab you enable. `offscreen`
 lets the shortcut and automatic copy work. `cookies`, `clipboardWrite` and access to other
-hosts are optional and Chrome asks you first. See [how the extension handles
-data](docs/qa/ATL-023.md)
-and the [pilot scorecard](docs/pilot.md). This is a QA preview. Automated
+hosts are optional and Chrome asks you first. See the [privacy policy](site/privacy.html)
+and [pilot scorecard](docs/pilot.md). This is a QA preview. Automated
 checks do not cover the full native Chrome and two-person pilot.
 
 - `npm run fixtures` starts two loopback applications. Open **Fixture A**
   or **Fixture B** from the printed links. Wait for readiness before
   clicking the toolbar icon. For A, click **Schedule A6 in 15s** before
   opening the popup, wait for the next step, then **Refresh APIs**.
-  See the [fixture map](docs/qa/ATL-002.md). Press Ctrl+C to stop.
+  Press Ctrl+C to stop.
 - Install Chromium once with `npx playwright install chromium`. Run
   `npm test` for the build and unit, UI, fixture and extension suites.
   Run `node scripts/check-time-mutation.ts` for the expiry regression
@@ -480,8 +480,11 @@ checks do not cover the full native Chrome and two-person pilot.
 Edit [the offline guide](public/guide.html) and its [stylesheet](public/guide.css)
 to update the packaged and web versions. The [site builder](scripts/build-pages.ts) links the
 web edition to the sample-only demo and adds downloads, screenshot examples
-and a [changelog](site/changelog.html). Keep the first changelog entry in
-sync with the extension version.
+and a [changelog](site/changelog.html). The website also serves the standalone
+[privacy policy](site/privacy.html) at `./privacy.html`. Keep the first changelog entry in
+sync with the extension version. The site builder also takes the headings
+and numbered steps for JWT expiry and Shared tokens from the guide. Edit
+those sections there to keep both tutorials in sync.
 
 With the project's Node version, `zip` and `unzip` installed, run the following
 from the repository root.
@@ -495,9 +498,10 @@ npm run preview:pages
 ```
 
 Open the printed URL with the `/Auth-Token-Lab/` prefix. The build checks
-the extension package and captures its screens in a fresh browser using
-synthetic fixtures. The tests download the ZIP and compare every file
-with the build.
+the extension package and generates five gallery images from the packaged
+extension using synthetic data, a loopback fixture and a fresh Chromium
+profile. The tests check the images, their guide links and every file in
+the downloaded ZIP against the build.
 
 The [Pages workflow](.github/workflows/pages.yml) validates pull requests
 that touch the site or its inputs. Changes on `main` deploy only `_site/`
@@ -513,7 +517,6 @@ Find these next to **Export**. None of them changes your QA site.
 - **Compare** lets you select **Capture Before**, change an assignment
   under **Tokens** and select **Capture After** to see which services
   changed. A Demo exercise compares independent and shared refresh policies.
-  See [ATL-026](docs/qa/ATL-026.md).
 
 - **Inject** changes only synthetic Demo data. Choose **Session A → Expired**,
   select **Preview**, review the affected APIs and choose **Confirm**.
@@ -521,7 +524,6 @@ Find these next to **Export**. None of them changes your QA site.
   expiry, simulate a malformed sample or remove the root `qa_session`
   cookie. **Restore** undoes the last confirmed change if the session
   still matches. Inject cannot change any page or browser credentials.
-  See [ATL-027](docs/qa/ATL-027.md) and [ATL-028](docs/qa/ATL-028.md).
 
 - **Generate tests** lets you select cases in order. Choose **Review selection**,
   select a Client, API or E2E evidence layer and review each proposed
@@ -530,15 +532,10 @@ Find these next to **Export**. None of them changes your QA site.
   or a Playwright TypeScript draft. Pair the helper with exported JSON
   and a reviewed project fixture.
   Missing adapters and unconfirmed expectations fail the draft.
-  See [selection](docs/qa/ATL-030.md) and [export](docs/qa/ATL-031.md).
 
-Run `npm run test:project-fit` to check [two disposable Playwright
-projects](docs/qa/ATL-032.md) offline. One already covers the boundary.
+Run `npm run test:project-fit` to check two disposable Playwright
+projects offline. One already covers the boundary.
 The other consumes the exported case through its existing Page Object.
-
-The [storage and side panel decision](docs/decisions/ATL-029.md) and
-[Playwright integration decision](docs/decisions/ATL-033.md) explain why
-the current build keeps the local popup and reviewed exports.
 
 ## Icons
 

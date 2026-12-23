@@ -6,7 +6,7 @@ after ATL-024 documents the required QA-01–36 evidence for the same
 build and resolves open confidentiality, isolation or classification
 issues. This sheet grants no approval for release or distribution.
 
-The [current regression report](qa/ATL-033.md) records 16 outstanding native checks. The browser-hosted automated scenarios do not replace these manual results.
+The current regression report records 16 outstanding native checks. The browser-hosted automated scenarios do not replace these manual results.
 
 ## Entry checks
 
@@ -18,7 +18,7 @@ private aliases, raw claims or clipboard contents.
 - ATL-024 evidence ID ____ · Open issues ____ · Manual tools ____
 - Tester codes P/Q ____ · Scorer ____ · Clipboard isolation ____
 
-For QA-36, check both [local apps](qa/ATL-002.md) in a dedicated Chrome
+For QA-36, check both [local apps](../README.md#local-checks) in a dedicated Chrome
 profile with the native toolbar popup. On each, let the page finish,
 choose a service, assign a synthetic sample manually, copy it to a local
 verification field, then reopen. Check the target and prefix with an
