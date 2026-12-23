@@ -262,5 +262,11 @@ export function createGenerate() {
     );
     root.append(box);
   }
-  return { render, clear, leave, tick: () => tick() };
+  function historyImpact() {
+    const count = suite.selected.length;
+    return count
+      ? [`Clears ${count} selected test${count === 1 ? "" : "s"} and any confirmed expectations.`]
+      : [];
+  }
+  return { render, clear, leave, tick: () => tick(), historyImpact };
 }

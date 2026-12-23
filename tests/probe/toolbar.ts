@@ -202,7 +202,7 @@ async function inspect(control: Page, scenario: Scenario) {
         await turn();
         verify(writers.length === 1 && writers[0] && masked());
         const message = get("#notice").textContent;
-        if (split) verify(message === "Token copied");
+        if (split) verify(message === "Copied token only");
         else {
           verify(message.includes("Clipboard blocked") && !message.includes("copied"));
           stage = "manual selection";

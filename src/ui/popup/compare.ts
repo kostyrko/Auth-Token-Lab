@@ -151,5 +151,13 @@ export function createCompare() {
     if (ui.demo) renderReview(root);
   }
 
-  return { capture, render, clear };
+  function historyImpact() {
+    const changes: string[] = [];
+    if (before)
+      changes.push(after ? "Deletes both comparison snapshots." : "Deletes the Before snapshot.");
+    if (policy !== "None" || sample !== "B / B" || settled)
+      changes.push("Resets the refresh exercise.");
+    return changes;
+  }
+  return { capture, render, clear, historyImpact };
 }

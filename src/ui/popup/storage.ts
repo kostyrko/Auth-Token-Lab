@@ -98,7 +98,7 @@ export function createStorage() {
           ),
           el(
             "p",
-            "Auth Token Lab never reads or changes this site’s cookies or storage.",
+            "Demo uses example data. On a QA page, the separate missing-entry check can remove a local or session storage key after you confirm.",
             "small muted",
           ),
         );

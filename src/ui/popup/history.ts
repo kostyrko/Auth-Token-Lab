@@ -1,13 +1,15 @@
+import { type Report, validateReport } from "../../contracts/report";
 import {
   type HistoryEvent,
   historyLimit,
   historySources,
   SessionHistory,
 } from "../../domain/history";
+import { simulationSummary } from "./simulation-summary";
 import { btn, el, type Panel, type UI } from "./ui";
 import "./history.css";
 
-type HistoryPanel = Panel & Pick<UI, "audit" | "room">;
+type HistoryPanel = Panel & Pick<UI, "audit" | "room"> & { remember: (report: Report) => void };
 
 const activities = new Map<string, string>([
   ["ASSIGNED", "Assign test token"],
@@ -51,19 +53,32 @@ function eventLine(event: HistoryEvent) {
   summary.append(el("span", activity), el("code", code));
   row.append(
     summary,
-    el("small", `#${seq} · T+${(relativeMs / 1000).toFixed(3)} s · ${source}`, "muted"),
+    el(
+      "small",
+      `#${seq} · Logged ${(relativeMs / 1000).toFixed(3)} s after start · ${source}`,
+      "muted",
+    ),
   );
   return row;
 }
 
-export function createHistory(onClear: () => void) {
+export function createHistory(onClear: () => void, historyImpact: () => string[] = () => []) {
   const log = new SessionHistory(() => performance.now());
+  const summaries = new Map<number, string>();
+  function clearLog() {
+    summaries.clear();
+    log.clear();
+  }
   let update: (() => void) | undefined;
   function leave() {
     update = undefined;
   }
   return {
     room: (n) => log.room(n),
+    remember(report) {
+      const checked = validateReport(report);
+      if (checked.ok) summaries.set(checked.value.attempt, simulationSummary(checked.value));
+    },
     audit(...event: Parameters<UI["audit"]>) {
       const accepted = log.audit(...event);
       if (accepted) update?.();
@@ -71,7 +86,7 @@ export function createHistory(onClear: () => void) {
     },
     leave,
     clear() {
-      log.clear();
+      clearLog();
       update?.();
       leave();
     },
@@ -117,7 +132,13 @@ export function createHistory(onClear: () => void) {
           card.setAttribute("aria-label", title);
           const events = el("ol", "", "history-events");
           events.append(...group.map(eventLine));
-          card.append(el("strong", title), events);
+          card.append(el("strong", title));
+          const summary = first.scope === "Report" && summaries.get(first.attempt);
+          if (summary) {
+            const details = el("details");
+            details.append(el("summary", "Event details"), events);
+            card.append(el("p", summary, "attempt-summary"), details);
+          } else card.append(events);
           list.append(card);
         }
       }
@@ -144,7 +165,7 @@ export function createHistory(onClear: () => void) {
               return;
             }
             prompt.replaceChildren();
-            log.clear();
+            clearLog();
             filter.value = "";
             draw();
             filter.focus();
@@ -165,12 +186,19 @@ export function createHistory(onClear: () => void) {
             "This clears every source and invalidates previews. Token assignments stay in this session.",
             "small muted",
           ),
-          actions,
         );
+        const changes = historyImpact();
+        if (changes.length) {
+          const items = el("ul", "", "warning small");
+          items.append(...changes.map((change) => el("li", change)));
+          question.append(items);
+        }
+        question.append(actions);
         actions.append(cancel, confirm);
         prompt.append(question);
         clear.disabled = true;
-        cancel.focus();
+        cancel.focus({ preventScroll: true });
+        question.scrollIntoView({ block: "start" });
       }
       filter.addEventListener("change", draw);
       update = draw;

@@ -151,5 +151,10 @@ export function createInject(compare: ReturnType<typeof createCompare>) {
     }
     root.append(form);
   }
-  return { render, leave, clear };
+  function historyImpact() {
+    return undo
+      ? ["Removes the option to restore the last Demo change. The change stays in place."]
+      : [];
+  }
+  return { render, leave, clear, historyImpact };
 }

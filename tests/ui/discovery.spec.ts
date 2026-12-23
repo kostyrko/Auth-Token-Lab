@@ -88,12 +88,18 @@ test("Pause prevents dropped assignments and Stop asks before deleting samples",
   await expect(action(app, "Reveal")).toBeVisible();
   await action(app, "Pause").click();
   await expect(action(app, "Add token")).toBeDisabled();
+  await action(app, "Separate window").click();
+  await expect(app.getByRole("dialog")).toContainText("cancel and choose Resume first");
+  await action(app, "Cancel").click();
   await expect(action(app, "Assign test token")).toBeDisabled();
   await app.getByText("Used by", { exact: true }).click();
   await expect(action(app, "Change Web API")).toBeDisabled();
   await expect(action(app, "Inspect token")).toBeEnabled();
   await action(app, "Resume").click();
   await expect(action(app, "Add token")).toBeEnabled();
+  await action(app, "Separate window").click();
+  await expect(app.getByRole("dialog")).toContainText("stays linked to this tab");
+  await action(app, "Cancel").click();
   await action(app, "Stop").click();
   await expect(app.getByRole("dialog")).toContainText("clear assigned tokens");
   await action(app, "Cancel").click();

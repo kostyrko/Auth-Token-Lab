@@ -42,6 +42,9 @@ test("inspect without an API, hide on blur and export only simulation data", asy
   await expect(field).toHaveAttribute("type", "password");
   await field.fill(`Bearer ${sample}`);
   await field.press("Enter");
+  await expect(action(app, "Simulate expiry")).toBeInViewport({ ratio: 1 });
+  await expect(action(app, "Copy token")).toHaveAccessibleDescription(/field adds Bearer/);
+  await expect(app.getByText(/field adds Bearer/)).toBeVisible();
   const claims = app.locator(".access-claims");
   for (const value of [
     "Unverified JWT",
@@ -62,7 +65,7 @@ test("inspect without an API, hide on blur and export only simulation data", asy
   });
   await expect(action(app, "Reveal")).toBeVisible();
   await absent(app);
-  await app.getByText("Time claims", { exact: true }).click();
+  await app.getByText("Issued, usable and expiry times", { exact: true }).click();
   for (const label of ["Issued at (iat)", "Usable from (nbf)", "Expires at (exp)"])
     await expect(app.getByText(label, { exact: true })).toBeVisible();
   await action(app, "Simulate expiry").click();

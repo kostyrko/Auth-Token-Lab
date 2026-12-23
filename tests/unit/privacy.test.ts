@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { build, minifySync, parseSync } from "vite";
 import { describe, expect, it } from "vitest";
 import manifest from "../../public/manifest.json";
 import { auditPrivacy, canaries, countMarkers } from "../../scripts/privacy";
@@ -181,6 +182,92 @@ describe("QA-01 and QA-35 static controls", () => {
     }
   });
 
+  it("permits only the two internal workspace messages with the expected fields", () => {
+    using temp = mkdtempDisposableSync(join(tmpdir(), "atl-policy-"));
+    const { file, scan } = fixture(temp.path);
+    const open = "['open-workspace',e.tabId,e.windowId,e.documentId]";
+    const claim = "'claim-workspace'";
+    for (const arg of [open, claim, open.replaceAll("'", "`"), claim.replaceAll("'", "`")]) {
+      writeFileSync(file(js), `chrome.runtime.sendMessage(${arg})`);
+      expect(scan().ok).toBe(true);
+    }
+    for (const arg of [
+      "'other'",
+      `'recipient',${claim}`,
+      `${claim},{}`,
+      "payload",
+      open.replace("e.tabId", "e.url"),
+      open.replace("e.windowId", "other.windowId"),
+      open.replace("e.windowId", "e['windowId']"),
+      open.replace("e.documentId", "e.documentId,e.value"),
+      open.replace("'open-workspace'", `\`open-\${name}\``),
+    ]) {
+      writeFileSync(file(js), `chrome.runtime.sendMessage(${arg})`);
+      expect(scan().findings).toEqual({ script: 1 });
+    }
+  });
+
+  it("permits only the reviewed missing-entry check in its isolated caller", async () => {
+    using temp = mkdtempDisposableSync(join(tmpdir(), "atl-policy-"));
+    const { file, scan } = fixture(temp.path);
+    const output = await build({
+      configFile: false,
+      logLevel: "silent",
+      build: {
+        target: "chrome106",
+        write: false,
+        rolldownOptions: {
+          input: "src/platform/chrome/missing-entry.ts",
+          preserveEntrySignatures: "strict",
+        },
+      },
+    });
+    const bundle = Array.isArray(output) ? output[0] : output;
+    if (!bundle || !("output" in bundle)) throw new Error("Missing test bundle");
+    const chunk = bundle.output.find((item) => item.type === "chunk" && item.isEntry);
+    if (chunk?.type !== "chunk") throw new Error("Missing test entry");
+    const original = chunk.code;
+    const [check] = parseSync("test.js", original).program.body;
+    if (check?.type !== "FunctionDeclaration" || !check.id) throw new Error("Missing check");
+    const name = check.id.name;
+    const renamed = minifySync("test.mjs", original, {
+      module: true,
+      mangle: { debug: true },
+      compress: false,
+    }).code;
+    expect(renamed).not.toBe(original);
+    for (const code of [
+      original,
+      renamed,
+      original.replace(`function ${name}(`, "function id(").replace(`func:${name},`, "func:id,"),
+      `${original}function unrelated(${name}) { return ${name} }`,
+    ]) {
+      writeFileSync(file(js), code);
+      expect(scan().findings).toEqual({});
+    }
+
+    for (const code of [
+      original.slice(check.start, check.end),
+      original.replace(".removeItem(", ".getItem("),
+      original.replace(".removeItem(", ".setItem("),
+      original.replace("window.localStorage", "window.sessionStorage"),
+      original.replace(".nonce!==", ".nonce==="),
+      original.replace("ISOLATED", "MAIN"),
+      original.replace("documentIds", "frameIds"),
+      original.replace("try{", "try{if(false)window.localStorage.clear();"),
+      `${original}${name}({})`,
+      `${original}const another = ${name}`,
+      `${original}chrome.scripting.executeScript({func:${name}})`,
+      `${original}void window.sessionStorage`,
+      `${original}window.localStorage.getItem('another')`,
+      `${original}window.__atlEntry`,
+    ]) {
+      expect(code).not.toBe(original);
+      writeFileSync(file(js), code);
+      expect(scan().findings).toEqual({ script: 1 });
+    }
+  });
+
   it("inspects JavaScript syntax without running the bundle", () => {
     using temp = mkdtempDisposableSync(join(tmpdir(), "atl-policy-"));
     const { file, scan } = fixture(temp.path);
@@ -194,11 +281,23 @@ describe("QA-01 and QA-35 static controls", () => {
       "import('./x')",
       "console.debug(1)",
       "chrome.storage.local.get()",
+      "chrome.runtime.onMessage.addListener(listener)",
+      "chrome.runtime['sendMessage']('claim-workspace')",
+      "other.runtime.sendMessage('claim-workspace')",
+      "const send = chrome.runtime.sendMessage",
+      "chrome.windows.create({})",
       "globalThis.chrome?.cookies",
       "document.cookie",
       "navigator.clipboard.readText()",
       "localStorage.a=1",
       "sessionStorage.getItem('x')",
+      "window['localStorage']",
+      "const w=window; w[`sessionStorage`]",
+      "window.addEventListener('storage', handler)",
+      "addEventListener('storage', handler)",
+      "window.onstorage = handler",
+      "entry.storageArea",
+      "entry.removeItem('key')",
       "indexedDB.open('x')",
       "eval('x')",
       "document.body.innerHTML='x'",

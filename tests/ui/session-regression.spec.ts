@@ -24,6 +24,54 @@ async function assign(app: Page, sample: string, ...services: string[]) {
   await action(app, "Assign").click();
 }
 
+for (const count of [1, 16]) {
+  test(`assignment starts at the first of ${count} APIs and focuses the result without a second paste`, async ({
+    app,
+  }) => {
+    const name = `API ${count}`;
+    await aliases(app, ...Array.from({ length: count }, (_, i) => `API ${i + 1}`));
+    await start(app);
+    const group = app.getByRole("group", { name: "Which APIs should use this token?" });
+    await expect(group).toBeFocused();
+    await expect(app.getByRole("checkbox", { name: "API 1", exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+    await field(app).fill("TEST_SYNTHETIC");
+    await action(app, "Assign").click();
+    await expect(group).toBeFocused();
+    await expect(app.getByRole("alert")).toBeInViewport({ ratio: 1 });
+    await app.getByRole("checkbox", { name, exact: true }).check();
+    await expect(app.getByRole("alert")).toHaveCount(0);
+    await action(app, "Assign").click();
+    await expect(action(app, "Session A")).toBeFocused();
+    await expect(action(app, "Session A")).toBeInViewport({ ratio: 1 });
+    await expect(card(app, "A").getByText(name, { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(app.getByRole("status")).toHaveText(`${name} now uses Session A.`);
+  });
+}
+
+test("the Demo editor keeps the shared scope and selected sample visible during corrections", async ({
+  app,
+}) => {
+  await action(app, "Demo").click();
+  await action(app, "Continue").click();
+  await card(app, "A")
+    .getByText(/Used by/)
+    .click();
+  await action(app, "Change Management API").click();
+  await expect(action(app, "Only Management API")).toBeInViewport({ ratio: 1 });
+  await expect(action(app, "All services using A")).toBeInViewport({ ratio: 1 });
+  await action(app, "Cancel").click();
+  await start(app);
+  await action(app, "Use sample C").click();
+  await action(app, "Assign").click();
+  await expect(app.getByRole("alert")).toBeInViewport({ ratio: 1 });
+  await app.getByRole("checkbox", { name: /Management/ }).check();
+  await expect(app.getByRole("alert")).toHaveCount(0);
+  await action(app, "Replace assignment").click();
+  await expect(card(app, "C")).toContainText("Demo · Synthetic times");
+});
+
 // Compare only synthetic samples inside the test page. Expose a count and a boolean.
 async function mockClipboard(app: Page, expected: string[]) {
   await app.evaluate((values) => {
@@ -115,7 +163,7 @@ test("QA-20 · separate unknown expiry from malformed data and ignore HTML in cl
   const last = card(app, "D");
   await expect(last).toContainText("JWT · Unverified");
   await expect(last).toContainText("Expiry unknown");
-  await last.getByText("Time claims").click();
+  await last.getByText("Issued, usable and expiry times").click();
   await expect(last).toContainText("Not declared");
   expect(await app.evaluate(() => document.body.outerHTML.includes("FOREIGN_MARKER"))).toBe(false);
   expect(requests).toEqual([]);

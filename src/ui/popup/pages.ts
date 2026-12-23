@@ -19,8 +19,8 @@ function find(selector: string) {
 
 const root = find("main");
 const nav = find("nav");
-const simulator = createSimulator();
 const history = createHistory(() => ui.changed());
+const simulator = createSimulator(history.remember);
 const panels: Partial<Record<View, Panel>> = {
   Storage: createStorage(),
   Simulator: simulator,
@@ -94,6 +94,14 @@ function addClock(card: HTMLElement, facts: TokenFacts, id: string | null) {
   update();
 }
 
+function exampleSeed() {
+  return { targets: [1], example: true, ...describeToken(example).dates };
+}
+
+function simulateExample() {
+  ui.simulate(exampleSeed());
+}
+
 function inspect() {
   const facts = describeToken(example);
   const card = el("section", "", "card stack inspector");
@@ -101,14 +109,12 @@ function inspect() {
   header.append(el("h2", "Example JWT"), el("span", "Unverified", "badge"));
   card.append(header);
   addClock(card, facts, null);
+  card.append(btn("Simulate expiry", simulateExample, "primary"));
   const access = el("details");
   access.append(el("summary", "Permissions & metadata"), accessView(example));
   access.open = true;
   card.append(access);
   appendClaims(card, facts, null);
-  card.append(
-    btn("Simulate expiry", () => ui.simulate({ targets: [1], ...facts.dates }), "primary"),
-  );
   root.append(card);
 }
 
@@ -116,22 +122,30 @@ function assignment() {
   const editor = el("section", "", "card stack");
   editor.append(
     el("h2", "Change Management API"),
-    el("p", "Use the built-in TEST_C sample for this service. Web API will keep Session A."),
+    el(
+      "p",
+      "Choose which service to change, then select the new sample. Web API will keep Session A.",
+    ),
   );
   const scope = btn("Only Management API", () => {
     scope.setAttribute("aria-pressed", "true");
-    summary.hidden = false;
+    sample.disabled = false;
+  });
+  const sample = btn("Use sample C", () => {
+    sample.setAttribute("aria-pressed", "true");
+    summary.textContent = "Management API · A → C · 30 min";
     replace.disabled = false;
   });
-  const summary = el("p", "Management API · A → C", "small muted");
-  summary.hidden = true;
+  sample.setAttribute("aria-pressed", "false");
+  sample.disabled = true;
+  const summary = el("p", "", "small muted");
+  summary.setAttribute("role", "status");
   const replace = btn(
     "Replace assignment",
     () => {
       if (!editor.isConnected || replace.disabled) return;
-      const saved = sessions.create("TEST_C", ["management"], "Demo");
+      const saved = sessions.createDemoSample(["management"], Date.now() / 1000);
       if ("error" in saved) return;
-      sessions.updateDemo(saved.id, "Demo", Math.floor(Date.now() / 1000) + 1800);
       ui.changed();
       ui.audit("ASSIGNED", "Manual");
       go("Tokens");
@@ -146,7 +160,7 @@ function assignment() {
     replace,
     btn("Cancel", () => go("Tokens")),
   );
-  editor.append(scope, summary, actions);
+  editor.append(scope, sample, summary, actions);
   root.append(editor);
   scope.focus({ preventScroll: true });
 }
@@ -202,8 +216,16 @@ function render() {
   ui.notify("");
   root.replaceChildren();
   nav.replaceChildren();
+  const jwt = location.hash === "#example";
+  const split = sessions.list().some(({ id }) => id === "C");
+  find("#expiry-steps").hidden = !jwt;
+  find("#shared-steps").hidden = jwt || split;
+  find("#shared-done").hidden = jwt || !split;
   for (const item of ["Tokens", "Storage", "Simulator", "History"] as const) {
-    const button = btn(item, () => go(item));
+    const button = btn(item, () => {
+      if (item === "Simulator" && view === "Inspect") return simulateExample();
+      go(item === "Tokens" && jwt ? "Inspect" : item);
+    });
     if (item === view || (item === "Tokens" && view === "Inspect"))
       button.setAttribute("aria-current", "page");
     nav.append(button);
@@ -211,9 +233,6 @@ function render() {
   if (view === "Inspect") inspect();
   else if (view === "Tokens") tokens();
   else panels[view]?.render(root, ui);
-  if (view === "Simulator") {
-    root.querySelector(".sim-outcome")?.scrollIntoView({ block: "nearest" });
-  }
 }
 
 function go(next: View) {
@@ -227,8 +246,6 @@ function go(next: View) {
 function reset() {
   // URLs only choose the tutorial. Never interpret query strings or fragments as token data.
   const jwt = location.hash === "#example";
-  find("#expiry-steps").hidden = !jwt;
-  find("#shared-steps").hidden = jwt;
   for (const link of document.querySelectorAll<HTMLAnchorElement>(".choices a")) {
     if (link.hash === (jwt ? "#example" : "#demo")) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -239,6 +256,7 @@ function reset() {
   sessions.seedDemo(Date.now() / 1000);
   ui.changed();
   example = exampleJWT();
+  if (jwt) simulator.seed(exampleSeed());
   go(jwt ? "Inspect" : "Tokens");
 }
 

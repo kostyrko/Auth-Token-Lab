@@ -18,7 +18,9 @@ async function assign(page: Page, services: string[], claims: Record<string, str
   }
   await page.getByLabel("Test token", { exact: true }).fill(`e30.${payload}.TEST`);
   await action(page, "Assign").click();
-  await expect(page.getByRole("heading", { name: "Add test token" })).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Which APIs should use this token?" }),
+  ).toHaveCount(0);
 }
 
 async function demo(page: Page) {
@@ -34,9 +36,9 @@ test("QA-10 · missing time claims in the packaged session cards", async ({ app 
   await app.clock.setFixedTime(new Date(59_000));
   const cases = [
     ["A", { iat: 0, nbf: 5 }, "UNKNOWN", "Expiry unknown", "Unknown"],
-    ["B", { nbf: 5, exp: 60 }, "IN_WINDOW", "1s left", "Unknown"],
-    ["C", { iat: 0, exp: 60 }, "IN_WINDOW", "1s left", "1 min (60 s)"],
-    ["D", { exp: 60 }, "IN_WINDOW", "1s left", "Unknown"],
+    ["B", { nbf: 5, exp: 60 }, "Within the token’s time window", "1s left", "Unknown"],
+    ["C", { iat: 0, exp: 60 }, "Within the token’s time window", "1s left", "1 min (60 s)"],
+    ["D", { exp: 60 }, "Within the token’s time window", "1s left", "Unknown"],
     ["E", { nbf: 60 }, "NOT_YET", "Expiry unknown", "Unknown"],
   ] as const;
   for (const [id, claims, status, countdown, ttl] of cases) {
@@ -46,7 +48,7 @@ test("QA-10 · missing time claims in the packaged session cards", async ({ app 
     const card = session(app, id);
     await expect(card).toContainText(status);
     await expect(card).toContainText(countdown);
-    await card.getByText("Time claims", { exact: true }).click();
+    await card.getByText("Issued, usable and expiry times", { exact: true }).click();
     const label = card.getByText("Declared TTL", { exact: true });
     expect(await label.evaluate((node) => node.nextElementSibling?.textContent)).toBe(ttl);
     if (!("exp" in claims)) await expect(card.getByText("Expiring soon")).toBeHidden();
@@ -170,6 +172,7 @@ for (const kind of ["TIME", "HTTP"] as const) {
     await action(app, "Simulator").click();
     const expected = time ? "IN_WINDOW" : "UNAUTHORIZED";
     await app.getByRole("combobox", { name: "Expected outcome" }).selectOption(expected);
+    await action(app, time ? "Evaluate" : "Run sequence").click();
     await action(app, "Export").click();
     await action(app, "Preview JSON").click();
     const outcome = time ? "EXPIRED" : "REFRESHED";

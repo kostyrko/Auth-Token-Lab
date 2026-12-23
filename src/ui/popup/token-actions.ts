@@ -2,6 +2,7 @@ import type { Session, TestSessions } from "../../application/test-sessions";
 import type { TokenFacts } from "../../domain/token-summary";
 import type { CopyFormat } from "../../platform/browser/ephemeral-values";
 import { accessView } from "./access";
+import { timeClaims } from "./token-claims";
 import { btn, el, type UI } from "./ui";
 
 // Scope all actions and the pending write to just this rendering of one card.
@@ -11,11 +12,12 @@ export function tokenActions(
   sessions: Pick<TestSessions, "revealForView" | "copyAs">,
   ui: UI,
   facts: TokenFacts,
-  inspect = false,
+  view: "tokens" | "inspect" | "site" = "tokens",
 ) {
   const revision = ui.revision;
   let active = true;
-  const current = () => active && card.isConnected && (inspect || revision === ui.revision);
+  const current = () =>
+    active && card.isConnected && (view === "inspect" || revision === ui.revision);
   const row = el("div", "", "token-value");
   const masked = "••••••••";
   const value = el("code", masked);
@@ -53,12 +55,18 @@ export function tokenActions(
   async function copy(format: CopyFormat) {
     if (!current() || raw.disabled || !ui.room(1)) return;
     hide();
+    ui.notify("");
     raw.disabled = bearer.disabled = true;
+    if (view === "site" && (!(await ui.checkContext().catch(() => false)) || !current())) {
+      raw.disabled = bearer.disabled = false;
+      if (current()) ui.notify("Page unavailable. Reopen the extension before copying.");
+      return;
+    }
     const ok = await sessions.copyAs(session.id, format, (text) => ui.copy(text));
     if (!current()) return;
     raw.disabled = bearer.disabled = false;
     ui.audit(ok ? "COPY_OK" : "COPY_DENIED", session.source);
-    if (ok) ui.notify("Token copied");
+    if (ok) ui.notify(format === "raw" ? "Copied token only" : "Copied with Bearer prefix");
     else
       ui.notify(
         session.source === "Manual"
@@ -66,10 +74,16 @@ export function tokenActions(
           : "Clipboard blocked",
       );
   }
-  raw.title = "Copy the value alone for a field that supplies its own Bearer prefix.";
-  bearer.title = "Copy the value with one Bearer prefix.";
+  const hint = el(
+    "p",
+    "Choose Copy token if the field adds Bearer. Copy with Bearer adds the prefix for you.",
+    "small muted",
+  );
+  hint.id = "copy-format-hint";
+  raw.setAttribute("aria-describedby", hint.id);
+  bearer.setAttribute("aria-describedby", hint.id);
   actions.append(raw, bearer);
-  card.append(row, actions);
+  card.append(row, actions, hint);
   const details = el("details", "", "access");
   const content = el("div");
   function display() {
@@ -77,14 +91,16 @@ export function tokenActions(
     if (!current() || !details.open) return;
     const token = sessions.revealForView(session.id);
     if (token) content.append(accessView(token));
+    if (view === "site" && facts.parseStatus === "UNVERIFIED") content.append(timeClaims(facts));
+    if (view === "site") details.scrollIntoView({ block: "start" });
   }
   if (facts.kind === "JWT") {
-    const label = el("summary", "Permissions & metadata");
+    const label = el("summary", view === "site" ? "JWT claims" : "Permissions & metadata");
     label.title = "Decode selected JWT fields locally. A server may enforce different permissions.";
     details.append(label, content);
     details.ontoggle = display;
     card.append(details);
-    details.open = inspect;
+    details.open = view === "inspect";
   } else if (facts.kind === "JWE" || facts.kind === "Opaque") {
     card.append(
       el(

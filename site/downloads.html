@@ -1,30 +1,26 @@
 <section id="download">
-  <span class="kicker">Chrome extension · v{{version}}</span>
-  <h2>Download Auth Token Lab</h2>
-  <p>These are QA preview builds. Use a separate Chrome test profile and synthetic samples. Both packages include the offline guide.</p>
-  <div class="downloads">
-    <article>
-      <h3>MVP</h3>
-      <p>Inspect a test JWT, map APIs, compare cookie lifetimes and run expiry or HTTP simulations.</p>
-      <a class="button secondary" href="./downloads/auth-token-lab-{{version}}-mvp.zip" download>Download MVP <span>ZIP ↓</span></a>
-    </article>
-    <article>
-      <h3>Labs <span class="kicker">Experimental</span></h3>
-      <p>Everything in MVP plus Compare, Inject for Demo fixtures and Playwright test generation.</p>
-      <a class="button secondary" href="./downloads/auth-token-lab-{{version}}-labs.zip" download>Download Labs <span>ZIP ↓</span></a>
-    </article>
-  </div>
-  <h3>Install in Chrome</h3>
+  <span class="kicker">Recommended QA preview · v{{version}}</span>
+  <h2>Install Auth Token Lab</h2>
+  <p>Use a separate Chrome test profile and synthetic samples. This ZIP includes the extension and the offline guide. No developer tools or build commands are needed.</p>
+  <a class="button download" href="./downloads/auth-token-lab-{{version}}-mvp.zip" download>Download for Chrome <span>ZIP ↓</span></a>
   <ol class="steps">
-    <li>Extract one ZIP into a dedicated folder. Keep the folder in place while the extension is installed.</li>
-    <li>Open <code>chrome://extensions/</code>, turn on <strong>Developer mode</strong> and choose <strong>Load unpacked</strong>.</li>
-    <li>Select the folder containing <code>manifest.json</code>. Pin the flask from the Extensions menu. Chrome opens the offline guide on first install.</li>
+    <li><b>Extract the ZIP.</b> Open the downloaded file and extract it to a folder you can keep. The folder should contain <code>manifest.json</code>.</li>
+    <li><b>Load the folder.</b> In your test profile, type <code>chrome://extensions/</code> in the address bar. Turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong> and select the extracted folder.</li>
+    <li><b>Pin the flask.</b> When Chrome opens the offline guide, open the Extensions menu and pin Auth Token Lab. Try the flask icon on a QA page you have permission to test.</li>
   </ol>
-  <p>For an update, replace the files in the same folder with the new build and click <strong>Reload</strong> on the extension card. Reopen the guide from the popup footer.</p>
+  <details>
+    <summary>Updating an existing installation</summary>
+    <p>Replace the files in the original folder with the new files, then click <strong>Reload</strong> on the extension card. The guide opens automatically only on first installation.</p>
+  </details>
+  <details>
+    <summary>Experimental tools · Labs build</summary>
+    <p>Only choose Labs if you need <a href="#labs">Compare, Inject or Generate tests</a>. It includes the standard tools. Follow the same installation steps with the Labs ZIP in its own folder.</p>
+    <p><a href="./downloads/auth-token-lab-{{version}}-labs.zip" download>Download Labs ZIP ↓</a></p>
+  </details>
 </section>
 <section id="screenshots">
   <h2>Inside the extension</h2>
-  <p>These screenshots show the Labs build with sample data. Select an image to see the full size.</p>
+  <p>These screenshots show the recommended build with sample data. Select an image to see the full size.</p>
   <div class="gallery">
     <figure>
       <a href="./screens/jwt.png"><img src="./screens/jwt.png" width="440" height="600" alt="Example JWT with reports:download in the permissions panel"></a>
@@ -35,7 +31,7 @@
       <figcaption>Shared session</figcaption>
     </figure>
     <figure>
-      <a href="./screens/expiry.png"><img src="./screens/expiry.png" width="440" height="600" alt="The simulator checking the expiry boundary"></a>
+      <a href="./screens/expiry.png"><img src="./screens/expiry.png" width="440" height="600" alt="Example token expires at 30 minutes on the simulator clock"></a>
       <figcaption>Expiry test</figcaption>
     </figure>
   </div>

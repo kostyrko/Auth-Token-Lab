@@ -22,11 +22,16 @@ export class EphemeralValues {
   #values = new Map<string, string>();
   #ordinal = 0;
 
+  get nextId() {
+    const ordinal = this.#ordinal + 1;
+    return ordinal <= 26 ? String.fromCharCode(64 + ordinal) : `T${ordinal}`;
+  }
+
   put(raw: string): Accepted {
     const item = normalize(raw);
     if ("error" in item) return item;
-    const ordinal = ++this.#ordinal;
-    const id = ordinal <= 26 ? String.fromCharCode(64 + ordinal) : `T${ordinal}`;
+    const id = this.nextId;
+    this.#ordinal++;
     this.#values.set(id, item.value);
     return { id };
   }

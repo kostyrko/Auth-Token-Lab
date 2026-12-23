@@ -13,18 +13,22 @@ async function execute(target: Target, key: RequestKey) {
     throw new Error("Missing frame");
   return frame.result;
 }
-export function createDiscovery(onLoss: () => void) {
-  const gate = createGate(onLoss);
+export function createDiscovery(onLoss: () => void, source?: Target) {
+  const gate = createGate(onLoss, undefined, source);
   const unwatch = gate.watch();
-  const session = crypto.randomUUID();
-  const opened = performance.timeOrigin + performance.now();
+  const key = {
+    session: crypto.randomUUID(),
+    opened: performance.timeOrigin + performance.now(),
+    workspace: !!source,
+  };
   return {
+    target: gate.target,
     verify: gate.verify,
     pause: gate.pause,
     resume: gate.resume,
     read: () =>
       gate.read(async (target, attempt) => {
-        const result = await execute(target, { session, opened, attempt });
+        const result = await execute(target, { ...key, attempt });
         if (!isReading(result)) throw new Error("Invalid snapshot");
         return result;
       }),
@@ -32,9 +36,7 @@ export function createDiscovery(onLoss: () => void) {
       unwatch();
       const last = gate.stop();
       if (last)
-        void execute(last.target, { session, opened, attempt: last.attempt, stop: true }).catch(
-          () => {},
-        );
+        void execute(last.target, { ...key, attempt: last.attempt, stop: true }).catch(() => {});
     },
   };
 }

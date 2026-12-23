@@ -83,6 +83,50 @@ test("QA-40 · only the Demo metadata changes on Confirm and Restore", async ({ 
   });
 });
 
+test("clearing Labs history warns about current work and Cancel preserves it", async ({
+  headless,
+}) => {
+  await withDemo(headless, async (popup, unchanged) => {
+    const action = (name: string) => popup.getByRole("button", { name, exact: true });
+    await action("Generate tests").click();
+    await popup.getByLabel("At expiration").check();
+    await action("Review selection").click();
+    await action("Confirm expectation").click();
+    await action("Inject").click();
+    await action("Preview").click();
+    await action("Confirm").click();
+    await action("History").click();
+    await action("Clear history").click();
+    await expect(popup.getByText("Deletes both comparison snapshots.")).toBeVisible();
+    await expect(popup.getByText(/1 selected test and any confirmed expectations/)).toBeVisible();
+    await expect(
+      popup.getByText(/restore the last Demo change. The change stays in place/),
+    ).toBeVisible();
+    await action("Cancel").click();
+    await action("Generate tests").click();
+    await expect(action("Revoke confirmation")).toBeVisible();
+    await action("Compare").click();
+    await expect(popup.getByText(/qa_session.*Present.*→ Missing/)).toBeVisible();
+    await action("Inject").click();
+    await expect(action("Restore")).toBeVisible();
+
+    await action("History").click();
+    await action("Clear history").click();
+    await action("Confirm clear").click();
+    await expect(popup.getByText("No events yet")).toBeVisible();
+    await action("Generate tests").click();
+    await expect(popup.getByLabel("At expiration")).not.toBeChecked();
+    await action("Compare").click();
+    await expect(action("Capture After")).toBeDisabled();
+    await action("Inject").click();
+    await expect(action("Restore")).toHaveCount(0);
+    await action("Storage").click();
+    await expect(action("qa_session / Persistent cookie")).toHaveCount(0);
+    await expect(action("qa_session /web Persistent cookie")).toBeVisible();
+    await unchanged();
+  });
+});
+
 test("QA-33 · a changed criterion revokes the previous export", async ({ headless }) => {
   await withDemo(headless, async (popup, unchanged) => {
     const action = (name: string) => popup.getByRole("button", { name, exact: true });

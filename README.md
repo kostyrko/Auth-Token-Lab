@@ -1,76 +1,135 @@
 # Auth Token Lab
 
-Auth Token Lab is a Chrome extension for testing authentication flows.
-Inspect a sample JWT, model how several APIs share a session and check
-what should happen at the exact moment a token expires. Everything runs
-locally without an account, cloud service or AI provider.
+A report opens, but **Download** fails. Did the app call a different service?
+Did the test token expire? Was the user allowed to download reports in the
+first place? Auth Token Lab is a Chrome extension that helps QA testers
+and developers check these questions one at a time.
 
-[Online guide](https://kostyrko.github.io/Auth-Token-Lab/) · [Try the interactive demo](https://kostyrko.github.io/Auth-Token-Lab/demo.html#example) · [Download the extension](https://kostyrko.github.io/Auth-Token-Lab/#download) · [Changelog](https://kostyrko.github.io/Auth-Token-Lab/#changelog)
+[Download for Chrome · v0.4.0 ZIP](https://kostyrko.github.io/Auth-Token-Lab/downloads/auth-token-lab-0.4.0-mvp.zip) · [Try a two-minute example](https://kostyrko.github.io/Auth-Token-Lab/demo.html#example) · [Guide with screenshots](https://kostyrko.github.io/Auth-Token-Lab/) · [Changelog](https://kostyrko.github.io/Auth-Token-Lab/#changelog)
 
-The browser demo lets you [test expiry](https://kostyrko.github.io/Auth-Token-Lab/demo.html#example)
-or [split a shared session](https://kostyrko.github.io/Auth-Token-Lab/demo.html#demo)
-using built-in samples. It runs without installation and has no access to your
-tabs or clipboard. [Install the extension](#install) for API detection and
-your own synthetic test samples.
+**New to tokens?** A token is a value an app presents to a service when it
+asks to do something. A JSON Web Token (JWT) can list facts called _claims_,
+such as a role or an expiry time. Try the example above with no installation.
+Check the download permission, then move the test clock forward 30 minutes.
 
-**Use a dedicated test profile and synthetic samples.** Only inspect
-applications you have permission to test. Closing the popup ends the
-session. Copies may remain in your system clipboard and its history.
+**Testing your own QA site?** [Install the extension](#install). Use the
+existing site without changing its code or redeploying it. The extension
+can count recent requests, organize test tokens you supply and remove
+one storage entry after confirmation. It does **not** retrieve sign-in
+tokens from traffic. **Latest** means the last sample you supplied for
+that API in this window. [See the current limits and plan](docs/roadmap.md).
 
-**QA preview.** The [0.1.0 regression report](docs/qa/ATL-033.md)
-lists outstanding native checks. The 0.3.0 build still needs a manual
-review and the two-person pilot.
+## Choose a test
 
-## Feature guide
-
-Labs includes every MVP feature plus the tools marked **Labs only**.
-Both builds use the same Chrome permissions.
-
-| Where to go                                                         | What you can check                                                                                            |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| [Tokens → Inspect token](#inspect-a-token-without-assigning-an-api) | Read permissions, roles, scopes and dates in a test JWT without setting up a service.                         |
-| [Tokens → How detection works](#read-the-api-list)                  | See why recent requests were grouped as possible APIs and when to rename a service.                           |
-| [Tokens → Assign test token](#check-a-qa-page)                      | Give APIs separate samples or share one across services. Reveal a sample or copy it with or without `Bearer`. |
-| [Storage](#compare-cookie-and-token-expiry)                         | In Demo, compare a cookie’s expiry with its token and inspect example local and session storage entries.      |
-| [Simulator → Time](#check-the-exact-expiry-boundary)                | Move a test clock across start and expiry boundaries. Try a custom window or a token with no expiry.          |
-| [Simulator → HTTP](#rehearse-a-refresh-and-export-the-result)       | Rehearse a 401 or 403 and follow a simulated refresh through success, denial or timeout.                      |
-| [History](#end-a-session-or-remove-the-build)                       | Find a simulation attempt or filter session events by source.                                                 |
-| [Export](#rehearse-a-refresh-and-export-the-result)                 | Preview and copy the latest simulation as JSON or an AI prompt.                                               |
-| [Settings](#check-a-qa-page)                                        | Set the expected lifetime and expiry warning in minutes, choose a theme and check API detection status.       |
-| [Compare](#experimental-build) · **Labs only**                      | See which APIs changed between snapshots and explore shared and independent refresh policies.                 |
-| [Inject](#experimental-build) · **Labs only**                       | Change a Demo cookie or token, inspect the effect, then restore the last change.                              |
-| [Generate tests](#experimental-build) · **Labs only**               | Choose cases and expected outcomes, then prepare a test plan or a Playwright TypeScript draft.                |
+| What are you investigating?        | Where to start                                                  | What to look for                                                             |
+| ---------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Download fails while viewing works | [Check a QA page](#check-a-qa-page)                             | Which API count increases when you click Download?                           |
+| Your test client rejects a token   | [Copy a sample for one API](#copy-a-sample-for-one-api)         | Check the selected API and whether the client adds `Bearer` for you.         |
+| A viewer cannot download a report  | [Inspect a JWT](#inspect-a-token-without-assigning-an-api)      | Reading and downloading may require different permissions.                   |
+| A user gets signed out early       | [Compare two expiry dates](#compare-cookie-and-token-expiry)    | A session cookie may expire while the token is still within its time window. |
+| An app loses a saved session       | [Test a missing entry](#test-a-missing-entry)                   | Does the real app recover, ask for sign-in or show an error?                 |
+| One service changes its token      | [Split a shared session](#try-demo)                             | Did the other services keep their original assignments?                      |
+| A failure happens close to expiry  | [Check the exact second](#check-the-exact-expiry-boundary)      | Compare one second before expiry with the instant it expires.                |
+| A request fails after sign-in      | [Rehearse a refresh](#rehearse-a-refresh-and-export-the-result) | Did the example retry once, ask for sign-in or time out?                     |
 
 ## Install
 
-1. Choose one build. If you have a ZIP, extract it into a dedicated
-   folder. If you have a checkout, use Node.js 26.14.0 (see `.nvmrc`)
-   and npm 11.21.3. Run `npm ci` and `npm run check`, then
-   `npm run build` for the MVP (`dist/`) or `npm run build:labs` for Labs
-   (`dist-labs/`). Downloading uncached dependencies needs network access.
-2. In your Chrome test profile, open `chrome://extensions/`, enable
-   **Developer mode**, click **Load unpacked** and select the folder
-   containing `manifest.json`. Keep this folder in place. Pin the flask
-   icon to your toolbar.
-3. On first installation the offline guide opens in a new tab.
-   Try a sample JWT or launch Demo from the guide.
-   Both tutorials use a separate tab with API detection off. Updates
-   and reloads skip the welcome page.
-4. After rebuilding in the same folder, click **Reload** on the extension
-   card. Both builds work without a development server.
+1. [Download the standard ZIP](https://kostyrko.github.io/Auth-Token-Lab/downloads/auth-token-lab-0.4.0-mvp.zip).
+   Extract it into a folder you can keep. Look for `manifest.json` inside.
+   The [Labs ZIP](https://kostyrko.github.io/Auth-Token-Lab/downloads/auth-token-lab-0.4.0-labs.zip) also includes [experimental tools](#experimental-build).
+2. In a separate Chrome test profile, open `chrome://extensions/`. Turn on
+   **Developer mode**, choose **Load unpacked** and select the extracted folder.
+3. In Chrome’s Extensions menu, pin **Auth Token Lab**. The flask icon opens
+   the extension. The offline guide opens automatically on first install.
+   To find it later, choose **Guide** or **? → Open guide**.
+4. To update, replace the files in the original folder and click **Reload**
+   on the extension card. Check the version in the footer.
 
-To reopen the guide, select **Guide** in the footer or **? → Open guide**.
-Confirming this action in the toolbar closes the popup and ends that
-session. The guide receives no session data. For a reminder while
-working, open **?** and stay in the quick guide. The [guide source](public/guide.html)
-ships with the extension so its tutorials match the installed version.
+Use an authorized QA site, a disposable test account and synthetic samples.
+Keep tokens out of screenshots, bug reports and shared clipboards. The
+extension works locally. The [web demo](https://kostyrko.github.io/Auth-Token-Lab/demo.html#demo)
+uses built-in examples and has no access to your tabs.
 
-The [manifest](public/manifest.json) grants `activeTab` for temporary
-access after your click and `scripting` to read resource timing metadata
-in the main frame’s isolated world. The extension requests no permanent
-host access, cookie access or clipboard permissions. Its service worker
-handles `runtime.onInstalled` solely to open the bundled guide on a fresh
-install. It never reads page traffic or stores test samples.
+## Check a QA page
+
+Open a report in the app. Click the flask and wait for the API list.
+An API is a service the page calls to carry out an action.
+
+### Keep the API list open while you test
+
+Choose **Separate window ↗ → Open window** before adding samples.
+Look for **Linked to original tab**. The window scans that page again and
+stays linked when you switch tabs. The toolbar popup may stay open.
+Each window has its own samples, custom names and history.
+
+Note the Reports count, try **Download** on the original page and choose
+**Refresh APIs**. A higher count means there was more activity for that
+group. A count alone cannot show whether the download succeeded or which
+token was used. Refreshing the list leaves your samples unchanged.
+
+If you see **Manual workspace**, open the toolbar again on your QA site.
+If detection is paused, choose **Resume** first. Reloading, navigating
+away from, moving or closing the original tab ends the link. Open a new
+window from the toolbar to reconnect.
+
+### Copy a sample for one API
+
+1. In **Tokens → Test this tab**, check the site and choose an API.
+   Paste your team's test sample and select **Save token**.
+2. Check the API name and **Last supplied by you**. If it is a JWT, open
+   **JWT claims** to see selected permissions and dates in UTC.
+3. Choose the copy format your test client expects. The value can stay masked.
+
+   | Destination                   | Choose               | Example clipboard value |
+   | ----------------------------- | -------------------- | ----------------------- |
+   | Client adds the prefix        | **Copy token**       | `TEST_A`                |
+   | Field expects the whole value | **Copy with Bearer** | `Bearer TEST_A`         |
+
+4. Wait for the copy confirmation. If copying failed, the clipboard may still
+   contain an older value. **Reveal** displays the sample for ten seconds.
+5. Choose **Replace token** to update only the selected API. Signing in again
+   on the site cannot update a manual sample. **Stop testing** clears all
+   API assignments, aliases and tokens assigned in this window.
+
+To give several services the same sample, go **Back to tokens → Add token**,
+select the services and choose **Assign**. Check **Used by** before replacing
+an assignment. Saving a sample leaves the app's requests unchanged.
+
+### Read the API list
+
+- **Unassigned** means you haven't linked a sample. The user may be signed in.
+- **Candidate** groups unfamiliar request paths by origin. One label may cover
+  multiple services. Use **Rename** when you can identify the service.
+- **Known prefix** means a path matched a naming rule such as `/api/reports`.
+  Web, Management and Reports can appear separately on the same host.
+- **No APIs** can mean the page has not made a request yet. Use a feature and
+  try **Refresh APIs**. The scan considers fetch and XHR requests among the
+  last 500 resource entries in the main page and shows up to 20 groups.
+  Some pages restrict access. Use **Add service alias** for a manual label.
+
+## Test a missing entry
+
+**This test changes the site.** Removing an entry may sign you out or
+delete a setting. Only proceed if you know how to reset your test. The
+extension cannot undo removal. Cookie exercises use Demo data only.
+
+1. Open a protected report to confirm it works. Ask your team for the
+   exact test key name, storage type and expected behavior.
+2. In the linked **Separate window**, choose **Storage → Test a missing entry**.
+   **Session storage** applies to this site in the original tab.
+   **Local storage** can affect other tabs on the same site.
+3. Enter the key name only. Set **Expected result**, for example **Asked to
+   sign in**. Select **Preview**. Check the site, storage type and entry name.
+4. Choose **Cancel** to leave the entry alone or **Remove entry** to delete it.
+   The preview expires after 30 seconds. The check never reads the value,
+   so it can miss an update to that value on the same page.
+5. Try opening the report again. Choose **Observed result → Record result**.
+   **Entry removed** confirms the setup. The app might still recover its
+   session or display an error. Record what you saw in your test notes.
+
+If the app redirects after confirmed removal, the separate window keeps
+only the outcome choices for this check. Leaving Storage clears the result.
+To reset the site, follow your team's recovery steps.
 
 ## Inspect a token without assigning an API
 
@@ -96,18 +155,16 @@ on pages where API detection is unavailable.
   `nbf` and closes at `exp`. At the exact expiry time the token is expired.
   The simulator shows which reference time it used.
 
-The toolbar popup uses up to 600 px of height. **Taller window ↗**
-opens a separate 540 × 750 px window for manual tests and Demo, subject
-to available screen space. It starts empty. The toolbar popup closes
-and its tokens, detected services and history do not transfer. Use
-the toolbar on the site whenever you need automatic API detection.
-
 ## Try Demo
 
 Choose **Demo → Continue**. Under **Tokens**, Web API and Management
-API share sample A. Reports API uses B. **Storage → Switch to Demo**
-is a shortcut to the sample cookie list from a regular session.
-Switching modes clears the current tokens, assignments and history.
+API share sample A. Reports API uses B. Switching modes clears the
+current tokens, assignments and history.
+
+Expand **Used by** in Session A. Choose **Change Management API → Only
+Management API → Use sample C → Replace assignment**. Confirm that Web
+still uses A, Management now uses C and Reports still uses B. This
+exercise models a change to one service without touching the QA site.
 
 ### Compare cookie and token expiry
 
@@ -125,16 +182,16 @@ In **Simulator → Time**, choose **60 seconds**. The test clock starts
 at T0. The sample becomes usable at five seconds and expires at sixty.
 Try the following controls without waiting for the countdown.
 
-| Button       | Test time | Expected result |
-| ------------ | --------- | --------------- |
-| **nbf − 1s** | T+4 s     | `NOT_YET`       |
-| **At nbf**   | T+5 s     | `IN_WINDOW`     |
-| **exp − 1s** | T+59 s    | `IN_WINDOW`     |
-| **At exp**   | T+60 s    | `EXPIRED`       |
+| Button       | Test time | Expected result                |
+| ------------ | --------- | ------------------------------ |
+| **nbf − 1s** | T+4 s     | Too early to use               |
+| **At nbf**   | T+5 s     | Within the token’s time window |
+| **exp − 1s** | T+59 s    | Within the token’s time window |
+| **At exp**   | T+60 s    | Expired                        |
 
-The original countdown keeps running independently. To try your own
+Changing the test clock leaves the actual token unchanged. To try your own
 values, select **Custom window**, enter seconds relative to T0 and
-choose **Evaluate**. An absent expiry can leave the result `UNKNOWN`.
+choose **Evaluate**. A missing expiry can leave the result **Expiry unknown**.
 
 ### Rehearse a refresh and export the result
 
@@ -143,56 +200,15 @@ one 401, one successful refresh and one successful retry. Compare with
 **Refresh timeout**, which ends without a retry. A 401 alone cannot
 prove expiry. A 403 alone leaves the cause unknown.
 
-The verdict compares the simulated result with the selected **Expected
-outcome**. With no expectation the verdict is `UNASSESSED`. To share
-the latest attempt, open **Export**, choose **Preview JSON** or
+Read the result and the comparison separately. A timeout can match the
+expected outcome even though renewal failed. Editing the expectation or
+resetting the form does not record another attempt. Run the test again
+to see a new result. **History** lets you review previous attempts.
+
+To share the last simulation, open **Export**, choose **Preview JSON** or
 **Preview AI prompt**, review it and click the matching copy button.
 An edit or a 60-second timeout requires a fresh preview. No request goes
 to an API or AI service. Server behavior requires separate evidence.
-
-## Check a QA page
-
-1. Exercise the app on an HTTP(S) page. Open the flask icon in
-   **Current tab** mode. **Refresh APIs** rereads the available timeline.
-   It does not renew tokens. The scan considers fetch and XHR requests
-   among the last 500 resource entries and shows up to 20 groups.
-   Frames, cleared entries and earlier traffic may be missing.
-   Restricted pages can deny access. Use **Add service alias** for a
-   missing target.
-2. Under **Tokens**, choose **Add token**, select one or more services,
-   enter one synthetic sample and click **Assign**. Repeat for a
-   different API. **Assign test token** preselects that service. Review
-   **Used by** before changing a shared mapping. To split a shared
-   session, choose **Change Management API → Only Management API**,
-   enter another sample and choose **Replace assignment**. Web API
-   retains its original sample.
-   The extension never captures authorization headers or signs you in.
-3. Open a card. Expand **Permissions & metadata** for an assigned JWT.
-   **Reveal** briefly shows a manual or Demo sample. **Copy token**
-   gives the value alone for a local Swagger-style field that adds its
-   own prefix. **Copy with Bearer** includes one prefix. Check the target
-   and format before pasting. If a copy is blocked, the clipboard may
-   still hold an older entry. Never paste it as a fallback.
-4. **Time claims** shows unverified dates when available. The declared
-   lifetime (TTL) is `exp − iat`. The countdown measures time left until
-   `exp`. Missing dates and opaque samples limit the calculation. In
-   **Settings**, set **Expected TTL** to compare declared and expected
-   lifetimes. Set **Expiry warning** to zero to disable alerts. Warnings
-   apply while the popup is open. Signature validity and backend
-   acceptance remain unknown.
-
-### Read the API list
-
-**Detected · Candidate · 1 request** means the scan found one matching
-request and could not identify the service from its path. Unrecognized
-paths from the same origin share one candidate. Use **Rename** to give
-it a label you recognize.
-
-**Known prefix** means a path matched `/api/web`, `/api/management` or
-`/api/reports`, optionally with `v1` or `v2` after `/api/`. For example,
-`/api/v1/web/orders` and `/api/v1/management/users` appear separately
-even on the same origin. The list cannot tell you which credential a
-service used. Assign test samples to model your expected setup.
 
 ## End a session or remove the build
 
@@ -211,7 +227,7 @@ services without restoring any assigned samples.
 
 An isolated mapping of service IDs contains no tokens. It may remain in
 the document for up to five minutes after the last read. **Stop**
-invalidates it. Closing the popup ends further reads. Neither action
+invalidates it. Closing either view ends reads from that view. Neither action
 erases clipboard history. Clear the test clipboard and destination field
 separately.
 
@@ -220,6 +236,15 @@ To uninstall, disable the extension in `chrome://extensions/`, choose
 gone. Turn off Developer mode if you enabled it only for this check.
 
 ## Local checks
+
+Developers can build from source with Node.js 26.14.0 and npm 11.21.3.
+Run `npm ci`, `npm run check` and `npm run build`. Load the resulting
+`dist/` folder in Chrome. For Labs, use `npm run build:labs` and `dist-labs/`.
+
+The [manifest](public/manifest.json) requests only `activeTab` and
+`scripting`. See [how the extension handles data](docs/qa/ATL-023.md)
+and the [pilot scorecard](docs/pilot.md). This is a QA preview. Automated
+checks do not cover the full native Chrome and two-person pilot.
 
 - `npm run fixtures` starts two loopback applications. Open **Fixture A**
   or **Fixture B** from the printed links. Wait for readiness before
@@ -253,7 +278,7 @@ npm run preview:pages
 ```
 
 Open the printed URL with the `/Auth-Token-Lab/` prefix. The build checks
-both extension packages and captures the Labs UI in a fresh browser using
+both extension packages and captures the standard UI in a fresh browser using
 synthetic fixtures. The tests download both ZIPs and compare every file
 with the corresponding build.
 

@@ -30,15 +30,23 @@ function duration(seconds: number | null) {
   return `${seconds} s`;
 }
 
+export function timeClaims(facts: TokenFacts) {
+  const fields = el("dl", "", "claim-list");
+  for (const [name, seconds] of [
+    ["Issued at (iat)", facts.dates.iat],
+    ["Usable from (nbf)", facts.dates.nbf],
+    ["Expires at (exp)", facts.dates.exp],
+  ] as const)
+    fields.append(el("dt", name), el("dd", utc(seconds)));
+  return fields;
+}
+
 export function appendClaims(card: HTMLElement, facts: TokenFacts, expectedTtl: number | null) {
   if (facts.parseStatus !== "UNVERIFIED" && facts.parseStatus !== "FIXTURE") return;
   const details = el("details");
-  const fields = el("dl", "", "claim-list");
+  const fields = timeClaims(facts);
   const add = (name: string, text: string, cls = "") =>
     fields.append(el("dt", name), el("dd", text, cls));
-  add("Issued at (iat)", utc(facts.dates.iat));
-  add("Usable from (nbf)", utc(facts.dates.nbf));
-  add("Expires at (exp)", utc(facts.dates.exp));
   const result = inspectTime(facts, Date.now() / 1000, expectedTtl);
   add("Declared TTL", duration(result.declaredTtl));
   add("Expected TTL", expectedTtl === null ? "Not set" : duration(expectedTtl));
@@ -51,7 +59,7 @@ export function appendClaims(card: HTMLElement, facts: TokenFacts, expectedTtl: 
     );
   }
   details.append(
-    el("summary", "Time claims"),
+    el("summary", "Issued, usable and expiry times"),
     fields,
     el(
       "p",

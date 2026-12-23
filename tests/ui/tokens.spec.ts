@@ -28,7 +28,7 @@ test("rejects line breaks before normalization, and cancel clears the draft", as
   await expect(field).toHaveAttribute("type", "password");
   await expect(field).toHaveAttribute("autocomplete", "off");
   await expect(field).toHaveAttribute("spellcheck", "false");
-  await expect(page.getByRole("button", { name: "Paste sample" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Use sample/ })).toHaveCount(0);
   await field.fill("TEST_A");
   await field.evaluate((input) => {
     const data = new DataTransfer();
@@ -50,7 +50,12 @@ test("requires explicit services and keeps an accepted value out of HTML", async
   await field.fill("TEST_A");
   await assign.click();
   await expect(page.getByRole("alert")).toHaveText("Select at least one API for this token.");
+  await expect(
+    page.getByRole("group", { name: "Which APIs should use this token?" }),
+  ).toBeFocused();
+  await expect(field).toHaveValue("TEST_A");
   await page.getByLabel("Web API").check();
+  await expect(page.getByRole("alert")).toHaveCount(0);
   await page.getByLabel("Management API").check();
   await field.fill("Bearer Bearer TEST_A");
   await assign.click();
@@ -79,6 +84,50 @@ async function changeManagement(page: Page, id = "A") {
     .click();
   await button(page, "Change Management API").click();
 }
+
+test("the Demo split gives Management its own timed sample and preserves the other two", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2030-01-01T10:11:36Z"));
+  await button(page, "Demo").click();
+  await changeManagement(page);
+  await expect(button(page, "Only Management API")).toBeFocused();
+  await button(page, "Only Management API").click();
+  await button(page, "Use sample C").click();
+  await button(page, "Replace assignment").click();
+  await expect(button(page, "Session C")).toBeFocused();
+  await expect(page.getByRole("status")).toHaveText(
+    "Management API now uses Session C. Web API and Reports API are unchanged.",
+  );
+  await expect(card(page, "C")).toContainText("Demo · Synthetic times");
+  await expect(card(page, "C")).toContainText("30m 0s left");
+  for (const [id, service] of [
+    ["A", "Web"],
+    ["B", "Reports"],
+    ["C", "Management"],
+  ] as const) {
+    await button(page, `Session ${id}`).click();
+    const active = card(page, id);
+    await expect(active.locator(".token-services")).toHaveText(`${service} API`);
+    const value = active.locator(".token-value code");
+    await expect(value).toHaveText("••••••••");
+    await button(page, "Reveal").click();
+    await expect(value).toHaveText(`TEST_${id}`);
+    await button(page, "Hide").click();
+  }
+});
+
+test("editing a built-in sample replaces its simulated dates with manual token data", async ({
+  page,
+}) => {
+  await button(page, "Demo").click();
+  await changeManagement(page);
+  await button(page, "Use sample C").click();
+  await page.getByLabel("Test token", { exact: true }).fill("TEST_CUSTOM");
+  await button(page, "Replace assignment").click();
+  await expect(card(page, "C")).toContainText("Manual");
+  await expect(card(page, "C")).toContainText("Opaque · Expiry unknown");
+});
 
 test("single and shared assignments require a review and reject a stale revision", async ({
   page,
@@ -131,9 +180,10 @@ test("copies the selected record with one explicit scheme and rejects denied wri
   await expect(page.locator("#receipt")).toHaveText("No write");
   await button(page, "Copy token").click();
   await expect(page.locator("#receipt")).toHaveText("Raw A");
-  await expect(page.getByRole("status")).toHaveText("Token copied");
+  await expect(page.getByRole("status")).toHaveText("Copied token only");
   await button(page, "Copy with Bearer").click();
   await expect(page.locator("#receipt")).toHaveText("Bearer A");
+  await expect(page.getByRole("status")).toHaveText("Copied with Bearer prefix");
   await assign(page, "Reports API", "TEST_B");
   await button(page, "Copy with Bearer").click();
   await expect(page.locator("#receipt")).toHaveText("Bearer B");
@@ -191,7 +241,7 @@ test("time claims display only the allowlisted dates and an independent TTL comp
     jwt({ iat: 0, exp: 2700, aud: "SYNTHETIC_AUD", sub: "<img src=x>" }),
   );
   await expect(card(page, "A")).toContainText("JWT · Unverified");
-  await card(page, "A").getByText("Time claims").click();
+  await card(page, "A").getByText("Issued, usable and expiry times").click();
   await expect(card(page, "A")).toContainText("45 min (2700 s)");
   await expect(card(page, "A")).toContainText("30 min (1800 s)");
   await expect(card(page, "A")).toContainText("+900 s · MISMATCH");
@@ -201,7 +251,7 @@ test("time claims display only the allowlisted dates and an independent TTL comp
     await page.evaluate(() => document.querySelector("main")?.outerHTML.includes("SYNTHETIC_AUD")),
   ).toBe(false);
   await assign(page, "Reports API", jwt({ iat: 900, exp: 2700, aud: "SYNTHETIC_AUD" }));
-  await card(page, "B").getByText("Time claims").click();
+  await card(page, "B").getByText("Issued, usable and expiry times").click();
   await expect(card(page, "B")).toContainText("0 s · MATCH");
   for (const id of ["A", "B"]) await expect(card(page, id)).toContainText("20m 0s left");
   await expect(page.getByRole("region")).toHaveCount(2);

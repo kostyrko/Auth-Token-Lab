@@ -34,6 +34,7 @@ test("QA-33 only confirms the exact preview once, with a separate user action", 
   const stale = await action(app, "Copy JSON").elementHandle();
   await action(app, "Simulator").click();
   await app.getByRole("combobox", { name: "Expected outcome" }).selectOption("IN_WINDOW");
+  await action(app, "Evaluate").click();
   await action(app, "Export").click();
   await action(app, "Preview JSON").click();
   expect(JSON.parse(await shown.innerText())).toMatchObject({

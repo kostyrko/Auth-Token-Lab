@@ -1,13 +1,16 @@
 import { version } from "../../../package.json";
+import { claimWorkspace, openWorkspace } from "../../platform/chrome/workspace";
 import { createCompare } from "./compare";
 import { createExport } from "./export";
 import { createGenerate } from "./generate";
 import { createHistory } from "./history";
 import { createInject } from "./inject";
 import { createInspector } from "./inspect";
+import { type Observation, renderMissingEntry, renderObservation } from "./missing-entry";
 import { createServices } from "./services";
 import { createSimulator } from "./simulator";
 import { createStorage } from "./storage";
+import { createTabTest } from "./tab-test";
 import { createTokens } from "./tokens";
 import { btn, el, type Panel, type UI, type View } from "./ui";
 
@@ -28,16 +31,20 @@ const standalone = location.hash === "#workspace" || tutorialExample || tutorial
 document.documentElement.classList.toggle("workspace", standalone);
 const theme = window.matchMedia("(prefers-color-scheme: dark)");
 const tokens = createTokens();
-const simulator = createSimulator();
-const historyPanel = createHistory(() => {
-  ui.changed();
-  panels.Export?.clear();
-  panels.Compare?.clear();
-  panels.Inject?.clear();
-  panels["Generate tests"]?.clear();
-});
+const inspector = createInspector(tutorialExample);
+const historyPanel = createHistory(
+  () => {
+    ui.changed();
+    panels.Export?.clear();
+    panels.Compare?.clear();
+    panels.Inject?.clear();
+    panels["Generate tests"]?.clear();
+  },
+  () => Object.values(panels).flatMap((panel) => panel.historyImpact?.() ?? []),
+);
+const simulator = createSimulator(historyPanel.remember);
 const panels: Partial<Record<View, Panel>> = {
-  Inspect: createInspector(tutorialExample),
+  Inspect: inspector,
   Storage: createStorage(),
   Simulator: simulator,
   History: historyPanel,
@@ -51,6 +58,7 @@ let serial = 1;
 let confirmAction: (() => void) | undefined;
 let themeName = "System";
 let messageTimer: number | undefined;
+let observation: Observation | undefined;
 
 function notify(message: string) {
   window.clearTimeout(messageTimer);
@@ -60,10 +68,12 @@ function notify(message: string) {
 function confirmChoice(
   question: string,
   action: () => void,
-  details = "Only this session will be cleared. Copies already in your clipboard will remain.",
+  details = "This clears tokens, assignments and history in this window. Clipboard copies remain. Clearing this session won’t restore entries removed from a site.",
+  confirmLabel = "Continue",
 ) {
   find("#details").textContent = details;
   find("#question").textContent = question;
+  find("#continue").textContent = confirmLabel;
   confirmAction = action;
   dialog.showModal();
 }
@@ -123,20 +133,38 @@ const ui: UI = {
   },
 };
 
+const source = location.hash === "#workspace" ? await claimWorkspace() : undefined;
 const services = createServices(
   ui,
   () => {
-    if (view === "Tokens") render();
+    if (view === "Tokens" || view === "Storage" || view === "Site") render();
   },
   () => {
+    const result = view === "Storage" ? observation : undefined;
     endSession();
-    go("Tokens");
+    // Keep only fixed outcome choices when the tested app redirects to sign-in.
+    if (result) observation = result;
+    else go("Tokens");
   },
   tokens.prune,
   confirmChoice,
   standalone,
+  source,
 );
+panels.Site = createTabTest(tokens.testSessions, services, () => {
+  confirmChoice(
+    "Stop testing this tab?",
+    () => {
+      services.stop();
+      panels.Site?.clear();
+      go("Tokens");
+    },
+    "This clears all APIs, aliases and assigned tokens. History stays in this window. Reopen the toolbar popup to start again.",
+    "Stop testing",
+  );
+});
 function endSession() {
+  observation = undefined;
   services.clear();
   tokens.clear();
   if (guide.open) guide.close();
@@ -184,6 +212,11 @@ function switchMode() {
   );
 }
 function go(next: View) {
+  observation = undefined;
+  if (view === "Inspect" && next === "Simulator") {
+    const seed = inspector.simulationSeed();
+    if (seed) simulator.seed(seed);
+  }
   tokens.leave?.();
   panels[view]?.leave?.();
   view = next;
@@ -239,12 +272,12 @@ function settings() {
     minutes("Expiry warning (minutes, 0 to disable)", ui.alertLead, true, (value) => {
       ui.alertLead = value ?? 0;
     }),
-    el("p", "Preferences last until this popup closes.", "muted"),
+    el("p", "Preferences last until this session ends.", "muted"),
     el("h3", "Permissions"),
     el("p", `API detection · ${services.state()}`),
     el(
       "p",
-      "activeTab and scripting allow a one-time check of resource metadata in the current document. Refresh APIs checks again. No headers, cookies or site storage are read.",
+      "Refresh APIs checks recent requests on the original page without reading headers or cookies. Storage can check for one key by name and remove it after you confirm.",
       "small",
     ),
     btn("Back to tokens", () => go("Tokens")),
@@ -258,29 +291,69 @@ function render() {
     : "Explore two sample tokens and simulated storage";
   find("#context").textContent = ui.demo
     ? "Demo · orion.example.test"
-    : standalone
-      ? "Manual workspace"
-      : `Current tab · Session ${serial}`;
+    : services.connected()
+      ? "Linked to original tab"
+      : standalone
+        ? "Manual workspace"
+        : `Current tab · Session ${serial}`;
   nav.replaceChildren();
   const views: View[] = ["Tokens", ...(Object.keys(panels) as View[])];
   for (const item of views) {
-    if (item === "Inspect") continue;
+    if (item === "Inspect" || item === "Site") continue;
     const button = btn(item, () => go(item));
-    if (view === item || (view === "Inspect" && item === "Tokens"))
+    if (view === item || ((view === "Inspect" || view === "Site") && item === "Tokens"))
       button.setAttribute("aria-current", "page");
     nav.append(button);
   }
   main.replaceChildren();
   if (view === "Settings") settings();
   else if (view === "Tokens") {
+    if (services.target() && !ui.demo) {
+      const start = el("div", "", "row tab-start");
+      start.append(
+        btn("Test this tab", () => go("Site"), "primary"),
+        el("span", "Copy your test token or check JWT claims by API.", "small muted"),
+      );
+      main.append(start);
+    }
     const editor = el("div", "", "stack");
     main.append(editor);
     tokens.render(editor, ui);
     services.render(main);
-  } else panels[view]?.render(main, ui);
+  } else {
+    const target = services.target();
+    if (view === "Storage" && target && !ui.demo) {
+      if (!standalone)
+        main.append(
+          el(
+            "p",
+            "Open Separate window before you start to keep this check visible while you use the site.",
+            "small muted",
+          ),
+        );
+      renderMissingEntry(
+        main,
+        target,
+        () => view === "Storage" && services.target() === target,
+        (result) => {
+          observation = result;
+        },
+      );
+    } else if (view === "Storage" && observation) {
+      const card = el("section", "", "card stack");
+      main.append(card);
+      renderObservation(card, observation);
+    } else panels[view]?.render(main, ui);
+  }
 }
 document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.key !== "Escape" || dialog.open || guide.open) return;
+  if (view === "Site") {
+    event.preventDefault();
+    go("Tokens");
+    main.querySelector<HTMLButtonElement>(".tab-start button")?.focus();
+    return;
+  }
   if (view === "Inspect") {
     event.preventDefault();
     go("Tokens");
@@ -304,24 +377,41 @@ function openGuide() {
   confirmChoice(
     "Open the guide in a new tab?",
     open,
-    "The toolbar popup will close and clear this session, including tokens, assignments and history. The guide receives no session data.",
+    "Opening the guide may close the toolbar popup and clear this session, including tokens, assignments and history. The guide receives no session data.",
   );
 }
 find("#open-guide").onclick = openGuide;
 find("#guide-shortcut").onclick = openGuide;
-find("#taller").hidden = standalone;
-find("#taller").onclick = () =>
+find("#separate-window").hidden = standalone;
+find("#separate-window").onclick = () => {
+  const origin = services.workspaceSource();
+  if (origin === "scanning") return notify("Wait for API detection to finish, then try again.");
+  const target = origin === "paused" ? undefined : origin;
   confirmChoice(
-    "Open a taller window?",
+    "Open a separate window?",
     () => {
+      if (target) {
+        if (target !== services.workspaceSource())
+          return notify("Page changed. Reopen the toolbar popup.");
+        void openWorkspace(target).then((opened) => {
+          if (!opened) notify("Couldn’t open the window. Reopen the toolbar popup and try again.");
+        });
+        return;
+      }
       window.open(
         "popup.html#workspace",
         "_blank",
         "popup,noopener,noreferrer,width=540,height=750",
       );
     },
-    "Start a new 750 px workspace for manual tokens and Demo. The toolbar popup closes. Its tokens, history and detected APIs won’t transfer.",
+    target
+      ? "The new window will scan this page for APIs. It stays linked to this tab when you switch tabs. Tokens, custom names and history won’t transfer."
+      : origin === "paused"
+        ? "Detection is paused. To see APIs in the new window, cancel and choose Resume first. Otherwise, the new window will start empty."
+        : "The new window stays open when you switch tabs. It starts empty with API detection off. Your tokens, history and detected APIs won’t transfer.",
+    "Open window",
   );
+};
 mode.onclick = switchMode;
 find("#settings").onclick = () => go("Settings");
 find("#clear").onclick = () => confirmChoice("Clear session?", () => reset(false));
@@ -339,19 +429,22 @@ if (import.meta.env.MODE === "labs") {
   find("#version").append(" · Experimental");
 }
 theme.addEventListener("change", syncTheme);
-let interval: number;
-window.addEventListener("pageshow", () => {
-  interval = window.setInterval(() => {
+function startClock() {
+  return window.setInterval(() => {
     tokens.tick?.();
     for (const panel of Object.values(panels)) panel.tick?.();
   }, 1000);
-});
+}
+// The initial pageshow may have fired while the window awaited its source tab.
+let interval = startClock();
 window.addEventListener("pagehide", () => {
   window.clearInterval(interval);
   endSession();
 });
 window.addEventListener("pageshow", (event) => {
-  if (event.persisted) reset(false);
+  if (!event.persisted) return;
+  interval = startClock();
+  reset(false);
 });
 syncTheme();
 if (tutorialDemo) reset(true);

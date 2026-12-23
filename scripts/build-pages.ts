@@ -20,7 +20,7 @@ function publicGuide() {
   }
   replace(
     "</head>",
-    `  <meta name="description" content="Test JWT expiry, shared sessions and API authorization with Auth Token Lab. Try the interactive demo or download the Chrome extension.">
+    `  <meta name="description" content="Check sample JWT permissions, expiry and shared sessions with Auth Token Lab. Try the interactive demo or download the Chrome extension.">
   <link rel="stylesheet" href="./pages.css">
 </head>`,
   );
@@ -30,10 +30,9 @@ function publicGuide() {
       <a class="button" href="#download">Download <span>v${version} ↓</span></a>`,
   );
   replace(
-    '<a href="#inspect">',
+    "<!-- online-links -->",
     `<a href="#download">Download &amp; install</a>
-      <a href="#screenshots">Screenshots</a>
-      <a href="#inspect">`,
+      <a href="#screenshots">Screenshots</a>`,
   );
   replace(
     "</nav>",
@@ -43,21 +42,14 @@ function publicGuide() {
   for (const example of ["example", "demo"]) {
     replace(`./popup.html#${example}`, `./demo.html#${example}`);
   }
-  replace("Quick start · 2 minutes", "Chrome extension for QA · 2 min demo");
+  replace("Quick start · 2 minutes", "Interactive demo · 2 minutes");
+  replace("Try a sample token", "Try without installing");
   replace(
-    "Opens a separate tab with synthetic data.",
-    "Try it in a new tab with sample data. No installation needed.",
-  );
-  replace(
-    "enter <code>TEST_C</code>",
-    "use the preselected <code>TEST_C</code> sample in the online demo",
-  );
-  replace(
-    "Open <strong>Tokens → Inspect token</strong>",
-    "In the installed extension, open <strong>Tokens → Inspect token</strong>",
+    "<!-- online-scope -->",
+    '<p><strong>In the online demo</strong> you can use built-in examples, the simulator, sample storage and history. <a href="#download">Install the extension</a> to check your own test samples, find APIs on a page, copy tokens or export simulations.</p>',
   );
   const downloads = read("site/downloads.html").replaceAll("{{version}}", version);
-  replace('<section id="inspect">', `${downloads}\n      <section id="inspect">`);
+  replace('<section id="tab">', `${downloads}\n      <section id="tab">`);
   const changes = read("site/changelog.html");
   assert.equal(
     changes.match(/<dt>([^<]+)<\/dt>/)?.[1],

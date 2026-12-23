@@ -9,6 +9,7 @@ import { tokenEditor } from "./token-editor";
 import { btn, type DemoChange, el, type Panel, type Summary, type UI } from "./ui";
 
 export type TokenPanel = Panel & {
+  testSessions: () => TestSessions;
   summaries: () => Summary[];
   prepareDemo: () => void;
   prune: (ids: string[]) => void;
@@ -56,6 +57,7 @@ export function createTokens(): TokenPanel {
   }
 
   return {
+    testSessions: () => sessions,
     prepareDemo,
     tick,
     render(root, ui) {
@@ -66,12 +68,21 @@ export function createTokens(): TokenPanel {
       ui.selected = null;
       function edit(target: string | null) {
         leave();
+        ui.notify("");
         root.replaceChildren();
         closeEditor = tokenEditor(root, ui, target, sessions, (id) => {
           if (id) selectedToken = id;
           leave();
           ui.refresh();
-          if (!id) document.querySelector<HTMLButtonElement>(".session-toolbar .primary")?.focus();
+          if (!id) {
+            document.querySelector<HTMLButtonElement>(".session-toolbar .primary")?.focus();
+            return;
+          }
+          const updated = document.querySelector<HTMLButtonElement>(
+            ".token-card .token-selector[aria-expanded=true]",
+          );
+          updated?.focus({ preventScroll: true });
+          updated?.closest(".token-card")?.scrollIntoView({ block: "start" });
         });
       }
       const blocked = ui.assignmentBlock?.();

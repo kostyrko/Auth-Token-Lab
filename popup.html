@@ -30,10 +30,10 @@
   <footer>
     <span id="version"></span>
     <button id="guide-shortcut" type="button" class="quiet" title="Open the offline guide and tutorials in a new tab">Guide</button>
-    <button id="taller" type="button" class="quiet" title="Open a fresh 750 px window for manual tests and Demo">Taller window ↗</button>
+    <button id="separate-window" type="button" class="quiet" aria-haspopup="dialog" title="Keep Auth Token Lab open while you switch tabs">Separate window <span aria-hidden="true">↗</span></button>
     <button type="button" id="clear" class="quiet">Clear session</button>
   </footer>
-  <dialog id="confirm" aria-labelledby="question">
+  <dialog id="confirm" aria-labelledby="question" aria-describedby="details">
     <h2 id="question">Confirm change</h2><p id="details">Only this popup will be cleared. Copies already in your clipboard will remain.</p>
     <div class="actions"><button id="cancel" type="button" autofocus>Cancel</button><button type="button" id="continue" class="primary">Continue</button></div>
   </dialog>
@@ -46,7 +46,9 @@
     <h3>Read a token</h3>
     <p>In Tokens, choose Inspect token. Paste a test value with or without Bearer, or try the example JWT. Reveal shows the value for 10 seconds.</p>
     <h3>Work with several APIs</h3>
-    <p>Detection lists possible services. It never reads authentication headers. Assign test token links your own sample to an API here. Select multiple APIs to share it.</p>
+    <p>On your QA site, choose Separate window first. Test this tab lets you save a test token for each API, copy it or open JWT claims. Detection never reads authentication headers. Use Assign test token to share one sample across APIs.</p>
+    <h3>Check how a site recovers</h3>
+    <p>Storage lets you preview a key by name. Remove entry changes the site and may sign you out. Try the same action again and record what happens.</p>
     <h3>Check expiry</h3>
     <p>Simulate moves a copy of the clock. T0 is the test start. A token can be used from nbf until just before exp. Only the server can confirm access.</p>
     <h3>Explore sample data</h3>

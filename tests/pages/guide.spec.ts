@@ -49,9 +49,20 @@ test("the public guide works under the project prefix without third-party resour
     .getByRole("link", { name: /Download/ })
     .click();
   await expect(page.locator("#download h2")).toBeInViewport();
+  await expect(page.locator("#start")).toContainText("In the online demo");
+  await expect(page.locator("#start")).not.toContainText("Pin the flask");
+  await expect(page.locator("#download .kicker")).toHaveText(
+    `Recommended QA preview · v${metadata.version}`,
+  );
+  await expect(page.locator("#download .steps li").last()).toContainText("Pin the flask");
+  await expect(page.locator("#download a[download]:visible")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /Download for Chrome/ })).toHaveAttribute(
+    "href",
+    /-mvp.zip$/,
+  );
   await page.getByRole("link", { name: "Common questions" }).click();
-  await page.locator("summary").first().press("Enter");
-  await expect(page.locator("details[open] p")).toBeVisible();
+  await page.locator("#help summary").first().press("Enter");
+  await expect(page.locator("#help details[open] p")).toBeVisible();
 });
 
 test("both tutorial links lead to the sample-only browser demo", async ({
@@ -61,8 +72,8 @@ test("both tutorial links lead to the sample-only browser demo", async ({
 }) => {
   await page.goto("./");
   for (const [label, hash, content] of [
-    ["Try example JWT", "example", "reports:download"],
-    ["Open Demo", "demo", "Web API + Management API"],
+    ["Try without installing", "example", "reports:download"],
+    ["Try shared tokens", "demo", "Web API + Management API"],
   ] as const) {
     const opened = context.waitForEvent("page");
     await page.getByRole("link", { name: label }).click();
@@ -87,6 +98,8 @@ for (const [variant, folder] of [
   test(`${variant} download contains the verified extension at the ZIP root`, async ({ page }) => {
     await page.goto("./#download");
     const filename = `auth-token-lab-${metadata.version}-${variant}.zip`;
+    if (variant === "labs")
+      await page.locator("#download summary").filter({ hasText: "Experimental tools" }).click();
     const downloading = page.waitForEvent("download");
     await page.locator(`a[download][href="./downloads/${filename}"]`).click();
     const download = await downloading;

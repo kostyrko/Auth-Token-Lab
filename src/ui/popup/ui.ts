@@ -1,5 +1,6 @@
 export type View =
   | "Tokens"
+  | "Site"
   | "Inspect"
   | "Storage"
   | "Simulator"
@@ -17,7 +18,7 @@ export type Service = {
   confidence?: string;
 };
 export type Dates = { iat?: number; nbf?: number; exp?: number };
-export type SimulationSeed = Dates & { targets: number[]; tokenId?: string };
+export type SimulationSeed = Dates & { targets: number[]; tokenId?: string; example?: boolean };
 export type Summary = Dates & {
   id: string;
   kind: string;
@@ -56,6 +57,7 @@ export interface UI {
   copy: (text: string) => Promise<void>;
 }
 export type Panel = {
+  historyImpact?: () => string[];
   render: (root: HTMLElement, ui: UI) => void;
   leave?: () => void;
   clear: () => void;

@@ -13,21 +13,34 @@ export class TestSessions {
   #values = new EphemeralValues();
   #sessions = new Map<string, Session>();
   #facts = new Map<string, TokenFacts>();
+  #addedAt = new Map<string, number>();
+
+  addedAt(id: string) {
+    return this.#addedAt.get(id);
+  }
 
   seedDemo(now: number) {
     if (this.#sessions.size) return;
     const issued = Math.max(0, Math.floor(now) - 696);
-    const add = (raw: string, services: string[], ttl: number) => {
-      const saved = this.create(raw, services, "Demo");
-      if ("id" in saved)
-        this.#facts.set(saved.id, {
-          kind: "Demo",
-          parseStatus: "FIXTURE",
-          dates: { iat: issued, nbf: issued, exp: issued + ttl },
-        });
-    };
-    add("TEST_A", ["web", "management"], 1800);
-    add("TEST_B", ["reports"], 900);
+    this.createDemoSample(["web", "management"], issued);
+    this.createDemoSample(["reports"], issued, 900);
+  }
+
+  get nextDemoSample() {
+    const id = this.#values.nextId;
+    return { id, value: `TEST_${id}` };
+  }
+
+  createDemoSample(services: string[], now: number, ttl = 1800): Assignment {
+    const saved = this.create(this.nextDemoSample.value, services, "Demo");
+    if ("error" in saved) return saved;
+    const issued = Math.floor(now);
+    this.#facts.set(saved.id, {
+      kind: "Demo",
+      parseStatus: "FIXTURE",
+      dates: { iat: issued, nbf: issued, exp: issued + ttl },
+    });
+    return saved;
   }
 
   updateDemo(id: string, kind?: string, exp?: number) {
@@ -70,6 +83,7 @@ export class TestSessions {
     const result = this.#values.put(raw);
     if ("error" in result) return result;
     this.#facts.set(result.id, this.#values.describe(result.id));
+    this.#addedAt.set(result.id, Date.now());
     this.#sessions.set(result.id, { id: result.id, services: [], source });
     return this.assign(result.id, services);
   }
@@ -93,6 +107,7 @@ export class TestSessions {
     if (!session.services.length) {
       this.#values.drop(id);
       this.#facts.delete(id);
+      this.#addedAt.delete(id);
       this.#sessions.delete(id);
     }
   }
@@ -109,6 +124,7 @@ export class TestSessions {
   clear() {
     this.#sessions.clear();
     this.#facts.clear();
+    this.#addedAt.clear();
     this.#values.clear();
   }
 }

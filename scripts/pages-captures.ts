@@ -13,7 +13,7 @@ async function frame(start: Locator, gap = 0) {
 export async function captureScreens(output: string): Promise<void> {
   const server = await preview({
     configFile: false,
-    build: { outDir: "dist-labs" },
+    build: { outDir: "dist" },
     preview: { host: "127.0.0.1", port: 0 },
   });
   try {
@@ -50,13 +50,22 @@ export async function captureScreens(output: string): Promise<void> {
       const jwt = await open("example");
       const permission = jwt.getByText("reports:download", { exact: true });
       await expect(permission).toBeVisible();
-      await frame(jwt.locator(".token-value"));
+      await frame(jwt.locator(".token-value"), 10);
       await expect(permission).toBeInViewport({ ratio: 1 });
       await capture(jwt, "jwt.png");
 
+      await jwt.getByRole("button", { name: "Simulate expiry" }).click();
+      await jwt.getByRole("button", { name: "At exp", exact: true }).click();
+      const summary = jwt.getByTestId("simulation-summary");
+      await expect(summary).toContainText("Expired at 30 minutes.");
+      await frame(jwt.getByText("Example token · 30 min", { exact: true }), 15);
+      await expect(summary).toBeInViewport({ ratio: 1 });
+      await expect(jwt.getByTestId("simulation-outcome")).toHaveText("EXPIRED");
+      await expect(jwt.getByTestId("simulation-verdict")).toHaveText("UNASSESSED");
+      await capture(jwt, "expiry.png");
+
       const demo = await open("demo");
-      const button = (name: string) => demo.getByRole("button", { name, exact: true });
-      await button("Session B").click();
+      await demo.getByRole("button", { name: "Session B", exact: true }).click();
       await frame(demo.locator(".token-card").first(), 8);
       for (const apis of ["Web API + Management API", "Reports API"]) {
         await expect(demo.locator(".token-services").filter({ hasText: apis })).toBeInViewport({
@@ -64,15 +73,6 @@ export async function captureScreens(output: string): Promise<void> {
         });
       }
       await capture(demo, "sessions.png");
-
-      await button("Simulator").click();
-      await button("At exp").click();
-      await frame(demo.locator(".sim-now"));
-      const outcome = demo.getByTestId("simulation-outcome");
-      await expect(outcome).toHaveText("EXPIRED");
-      await expect(outcome).toBeInViewport({ ratio: 1 });
-      await expect(demo.getByTestId("simulation-verdict")).toHaveText("PASS");
-      await capture(demo, "expiry.png");
     } finally {
       await browser.close();
     }

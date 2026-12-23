@@ -21,17 +21,17 @@
   </header>
   <div class="shell layout">
     <aside aria-label="Tutorials">
-      <div class="eyebrow">Interactive demo</div>
+      <div class="eyebrow">Online demo · Sample data</div>
       <div class="choices">
         <a href="#example">JWT expiry</a>
         <a href="#demo">Shared tokens</a>
       </div>
       <div id="expiry-steps">
-        <h1>Test the exact expiry time</h1>
+        <h1>Did the token expire?</h1>
         <ol>
-          <li>Find the <code>reports:download</code> permission and open <strong>Time claims</strong>.</li>
-          <li>Choose <strong>Simulate expiry</strong> to copy the time fields to the simulator.</li>
-          <li>Compare <strong>exp − 1s</strong> with <strong>At exp</strong>. The result changes from <code>IN_WINDOW</code> to <code>EXPIRED</code>.</li>
+          <li>A report download failed. Find <code>reports:download</code> in the token. Only the server can confirm access.</li>
+          <li>Open <strong>Issued, usable and expiry times</strong>. The token lasts 30 minutes. Choose <strong>Simulate expiry</strong> to skip the wait.</li>
+          <li>Compare <strong>exp − 1s</strong> (one second before expiry) with <strong>At exp</strong>. The test token expires at exactly 30 minutes.</li>
         </ol>
       </div>
       <div id="shared-steps" hidden>
@@ -39,8 +39,13 @@
         <ol>
           <li>Expand <strong>Used by</strong> in Session A. Web and Management share a token.</li>
           <li>Choose <strong>Change Management API</strong>, then <strong>Only Management API</strong>.</li>
-          <li>Choose <strong>Replace assignment</strong>. Only Management moves to Session C.</li>
+          <li>Choose <strong>Use sample C</strong>, then <strong>Replace assignment</strong>. Check which services changed.</li>
         </ol>
+      </div>
+      <div id="shared-done" hidden>
+        <h1>Only Management changed</h1>
+        <p>Web kept Session A. Reports kept B. Management now has its own token in Session C.</p>
+        <p>In <strong>Tokens</strong>, compare the three expiry times or choose <strong>Reset demo</strong> to put Web and Management back together.</p>
       </div>
       <p class="boundary">Switching tutorials resets the examples. This demo uses built-in samples and has no access to your tabs.</p>
     </aside>

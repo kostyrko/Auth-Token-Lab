@@ -23,6 +23,16 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.setViewportSize({ width: 440, height: 600 });
     await checkEmptyPopup(page, new URL("popup.html", origin).href);
 
+    const separate = page.getByRole("button", { name: "Separate window", exact: true });
+    await separate.click();
+    const confirm = page.getByRole("dialog", { name: "Open a separate window?" });
+    await expect(confirm).toHaveAccessibleDescription(
+      /stays open when you switch tabs.*starts empty.*won’t transfer/,
+    );
+    await expect(confirm.getByRole("button", { name: "Open window" })).toBeVisible();
+    await confirm.getByRole("button", { name: "Cancel" }).click();
+    await expect(separate).toBeFocused();
+
     await page.setViewportSize({ width: 320, height: 600 });
     const dimensions = await page.locator("body").evaluate((body) => ({
       width: body.scrollWidth,

@@ -77,7 +77,7 @@ test("opens one local guide on install and loads the MV3 popup offline", async (
       const opened = context.waitForEvent("page");
       await tab.evaluate(() => {
         const [view] = chrome.extension.getViews({ type: "popup" });
-        view?.document.querySelector<HTMLButtonElement>("#taller")?.click();
+        view?.document.querySelector<HTMLButtonElement>("#separate-window")?.click();
         view?.document.querySelector<HTMLButtonElement>("#continue")?.click();
       });
       const workspace = await opened;
@@ -90,7 +90,7 @@ test("opens one local guide on install and loads the MV3 popup offline", async (
           document.body.clientHeight === window.innerHeight,
         ]),
       ).toEqual(["#workspace", false, 750, true]);
-      await expect(workspace.locator("#taller")).toBeHidden();
+      await expect(workspace.locator("#separate-window")).toBeHidden();
       await expect(workspace.getByRole("button", { name: "Refresh APIs" })).toHaveCount(0);
       await workspace.getByRole("button", { name: "Inspect token" }).click();
       await workspace.getByRole("button", { name: "Try example JWT" }).click();

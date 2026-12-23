@@ -40,7 +40,8 @@ test("keeps earlier attempts, sorts steps within each and filters without changi
     "COPY_DENIED",
   ]);
   await expect(second).toContainText("Clipboard blocked");
-  await expect(second).toContainText("#5 · T+");
+  await expect(second).toContainText("#5 · Logged");
+  await expect(second).toContainText("s after start");
   await expect(page.getByRole("region", { name: "Attempt 1", exact: true })).toContainText("PASS");
   const filter = page.getByRole("combobox", { name: "Filter by source" });
   await filter.selectOption("Export");

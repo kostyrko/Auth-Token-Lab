@@ -120,6 +120,8 @@ nav {
   position: sticky;
   top: 24px;
   padding-top: 8px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
 }
 nav strong {
   display: block;
@@ -172,7 +174,7 @@ h3 {
   margin-top: 28px;
   font-size: 21px;
 }
-section {
+[id] {
   scroll-margin-top: 28px;
 }
 section + section {
@@ -186,6 +188,9 @@ p {
 }
 details p {
   margin: 0 0 18px;
+}
+.kicker + h2 {
+  margin-top: 8px;
 }
 .hero {
   background: radial-gradient(ellipse at 98% 20%, #115362, transparent 70%), #10223a;
@@ -417,6 +422,14 @@ figure {
 details {
   border-bottom: 1px solid var(--border);
 }
+details .reference {
+  margin-top: 0;
+}
+p + details,
+figure + details,
+aside + details {
+  margin-top: 10px;
+}
 summary {
   cursor: pointer;
   font-weight: 640;
@@ -453,6 +466,8 @@ footer {
   }
   nav {
     position: static;
+    max-height: none;
+    overflow: visible;
     display: flex;
     flex-wrap: wrap;
     gap: 6px 16px;

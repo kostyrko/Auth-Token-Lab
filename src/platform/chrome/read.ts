@@ -11,28 +11,37 @@ export type Reading = {
   }[];
 };
 
-export type RequestKey = { session: string; opened: number; attempt: number; stop?: boolean };
+export type RequestKey = {
+  session: string;
+  opened: number;
+  attempt: number;
+  stop?: boolean;
+  workspace?: boolean;
+};
+
+type ResourceIndex = {
+  session: string;
+  opened: number;
+  attempt: number;
+  epoch: string;
+  expires: number;
+  ids: Map<string, { id: string; ordinal: number }>;
+  timer: number;
+};
 
 /** Chrome serialises this function alone. Keep all runtime dependencies inside it. */
 export function readResources(key: RequestKey): Reading | null {
   try {
-    const local = globalThis as typeof globalThis & {
-      __atlIndex?: {
-        session: string;
-        opened: number;
-        attempt: number;
-        epoch: string;
-        expires: number;
-        ids: Map<string, { id: string; ordinal: number }>;
-        timer: number;
-      };
-    };
+    // The toolbar and any open workspaces share one isolated world. Each
+    // workspace needs its own expiring index so refresh and Stop stay local.
+    const slot = key.workspace ? (`__atlWorkspaceIndex_${key.session}` as const) : "__atlIndex";
+    const local = globalThis as typeof globalThis & Partial<Record<typeof slot, ResourceIndex>>;
     const now = Date.now();
     const random = () =>
       Array.from(crypto.getRandomValues(new Uint32Array(4)), (x) =>
         x.toString(16).padStart(8, "0"),
       ).join("");
-    const old = local.__atlIndex;
+    const old = local[slot];
     if (
       old &&
       (old.opened > key.opened ||
@@ -99,11 +108,11 @@ export function readResources(key: RequestKey): Reading | null {
       group.ordinal = ref.ordinal;
     }
     const timer = window.setTimeout(() => {
-      if (local.__atlIndex?.timer === timer) delete local.__atlIndex;
+      if (local[slot]?.timer === timer) delete local[slot];
     }, 300000);
     if (old) window.clearTimeout(old.timer);
     const { session, opened, attempt } = key;
-    local.__atlIndex = { session, opened, attempt, epoch, ids, expires: now + 300000, timer };
+    local[slot] = { session, opened, attempt, epoch, ids, expires: now + 300000, timer };
     if (key.stop) return null;
     const groups = Array.from(grouped.values());
     if (groups.length > 20) groups.sort((a, b) => b.last - a.last);

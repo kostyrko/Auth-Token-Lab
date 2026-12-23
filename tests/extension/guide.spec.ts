@@ -44,8 +44,8 @@ test("the guide warns before leaving the toolbar and never receives a sample", a
     );
   }
   await guide.getByRole("navigation").getByText("Common questions").click();
-  await guide.locator("summary").first().press("Enter");
-  await expect(guide.locator("details[open] p")).toBeVisible();
+  await guide.locator("#help summary").first().press("Enter");
+  await expect(guide.locator("#help details[open] p")).toBeVisible();
 });
 
 test("both offline tutorials open independent workspaces and reproduce the guide", async ({
@@ -63,17 +63,18 @@ test("both offline tutorials open independent workspaces and reproduce the guide
   await guide.bringToFront();
   const example = await openLocalTab(
     guide,
-    guide.getByRole("link", { name: "Try example JWT" }),
+    guide.getByRole("link", { name: "Try a sample token" }),
     "popup.html#example",
   );
   await expect(example.getByText("reports:download")).toBeVisible();
-  await example.getByText("Time claims", { exact: true }).click();
+  await example.getByText("Issued, usable and expiry times", { exact: true }).click();
   await expect(example.getByText("30 min (1800 s)")).toBeVisible();
   await action(example, "Simulate expiry").click();
   await action(example, "exp − 1s").click();
   await expect(example.getByTestId("simulation-outcome")).toHaveText("IN_WINDOW");
   await action(example, "At exp").click();
   await expect(example.getByTestId("simulation-outcome")).toHaveText("EXPIRED");
+  await expect(example.getByTestId("simulation-summary")).toContainText("Expired at 30 minutes.");
   await action(example, "Tokens").click();
   await expect(action(example, "Refresh APIs")).toHaveCount(0);
   await action(example, "Inspect token").click();
@@ -82,15 +83,18 @@ test("both offline tutorials open independent workspaces and reproduce the guide
   await guide.bringToFront();
   const demo = await openLocalTab(
     guide,
-    guide.getByRole("link", { name: "Open Demo" }),
+    guide.getByRole("link", { name: "Try shared tokens" }),
     "popup.html#demo",
   );
   await expect(demo.getByText("Web API + Management API", { exact: true })).toBeVisible();
   await demo.getByText(/Used by/).click();
   await action(demo, "Change Management API").click();
   await action(demo, "Only Management API").click();
-  await demo.getByLabel("Test token", { exact: true }).fill("TEST_C");
+  await action(demo, "Use sample C").click();
   await action(demo, "Replace assignment").click();
+  await expect(
+    demo.getByText("Management API now uses Session C. Web API and Reports API are unchanged."),
+  ).toBeVisible();
   for (const [service, id] of [
     ["Web", "A"],
     ["Management", "C"],

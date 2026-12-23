@@ -58,7 +58,7 @@ test("Storage explains the sample data and the effect of confirming the switch",
   await action(app, "Storage").click();
   const activate = action(app, "Switch to Demo");
   await expect(app.getByText(/Explore sample cookies/)).toBeVisible();
-  await expect(app.getByText(/never reads or changes this site/)).toBeVisible();
+  await expect(app.getByText(/missing-entry check can remove/)).toBeVisible();
   await expect(activate).toHaveAccessibleDescription(/confirm.*tokens, assignments and history/);
   await activate.click();
   await action(app, "Cancel").click();

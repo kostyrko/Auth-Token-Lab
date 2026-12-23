@@ -40,8 +40,22 @@ export function tokenEditor(
 ) {
   const panel = el("section", "", "card stack");
   const targets = el("fieldset", "", "stack");
+  targets.tabIndex = -1;
   const current = sessions.list();
-  targets.append(el("legend", "Assign to"));
+  const title = el("h3", "Which APIs should use this token?");
+  title.id = "assignment-title";
+  targets.setAttribute("aria-labelledby", title.id);
+  const info = el(
+    "p",
+    "Choose at least one API, then add a test token. Assigning a token won’t change site requests.",
+    "small muted",
+  );
+  panel.append(title, info);
+  const selectionError = el("p", "", "danger small");
+  selectionError.id = "assignment-error";
+  selectionError.setAttribute("role", "alert");
+  selectionError.hidden = true;
+  targets.append(selectionError);
   const choices = ui.services.map((service) => {
     const row = el("label", "", "row");
     const box = el("input");
@@ -54,15 +68,9 @@ export function tokenEditor(
     return { box, service, owner };
   });
   const checked = () => choices.filter(({ box }) => box.checked);
-  const title = el("h3", "Add test token");
-  const info = el(
-    "p",
-    "Paste a test token and select the APIs that use it. This link is local. It won’t sign you in or change requests.",
-    "small muted",
-  );
-  panel.append(title, info);
   const initial = choices.find(({ service }) => service.id === selected);
   const original = initial?.owner;
+  let firstControl: HTMLElement = targets;
   if (initial && original && original.services.length > 1) {
     const scope = el("div", "", "actions");
     const setScope = (all: boolean) => {
@@ -71,8 +79,9 @@ export function tokenEditor(
         box.checked = all ? owner === original : service.id === selected;
       review();
     };
+    firstControl = btn(`Only ${initial.service.name}`, () => setScope(false));
     scope.append(
-      btn(`Only ${initial.service.name}`, () => setScope(false)),
+      firstControl,
       btn(`All services using ${original.id}`, () => setScope(true)),
     );
     panel.append(scope);
@@ -89,12 +98,41 @@ export function tokenEditor(
 
   const label = el("label", "Test token", "field");
   const input = testTokenInput(() => fail("INVALID_CHARACTERS"));
-
   label.append(input);
   const errors = el("p", "", "danger small");
   errors.setAttribute("role", "alert");
+  errors.hidden = true;
+  const demo = sessions.nextDemoSample;
+  const sample = btn(`Use sample ${demo.id}`, () => {
+    if (input.readOnly) return;
+    input.value = demo.value;
+    sample.setAttribute("aria-pressed", "true");
+    errors.hidden = true;
+    review();
+  });
+  sample.setAttribute("aria-pressed", "false");
+  function resetSample() {
+    sample.setAttribute("aria-pressed", "false");
+    errors.hidden = true;
+  }
+  input.addEventListener("input", () => {
+    const changedSample = usingSample();
+    resetSample();
+    if (changedSample) review();
+  });
+  const usingSample = () => ui.demo && sample.getAttribute("aria-pressed") === "true";
   const fail = (code: EditorError) => {
+    if (code === "SELECT_SERVICE") {
+      selectionError.hidden = false;
+      selectionError.textContent = inputMessages[code];
+      targets.setAttribute("aria-describedby", selectionError.id);
+      targets.focus({ preventScroll: true });
+      panel.scrollIntoView({ block: "start" });
+      return;
+    }
     input.value = "";
+    resetSample();
+    errors.hidden = false;
     errors.textContent = inputMessages[code];
     ui.audit("INVALID_TOKEN", "Manual");
     if (existing.value) existing.focus();
@@ -112,7 +150,8 @@ export function tokenEditor(
     async () => {
       if (!active || submit.disabled) return;
       if (!ui.room(1)) return fail("History full");
-      const ids = checked().map(({ service }) => service.id);
+      const chosen = checked();
+      const ids = chosen.map(({ service }) => service.id);
       if (!ids.length) return fail("SELECT_SERVICE");
       const revision = ui.revision;
       const epoch = ui.epoch;
@@ -139,28 +178,42 @@ export function tokenEditor(
       if (!ui.room(1)) return fail("History full");
       const result = existing.value
         ? sessions.assign(existing.value, ids)
-        : sessions.create(input.value, ids);
+        : usingSample()
+          ? sessions.createDemoSample(ids, Date.now() / 1000)
+          : sessions.create(input.value, ids);
       input.value = "";
       if ("error" in result) return fail(result.error);
       ui.changed();
       ui.audit("ASSIGNED", "Manual");
       done(result.id);
+      const name = chosen.length === 1 ? chosen[0]?.service.name : undefined;
+      let message = name
+        ? `${name} now uses Session ${result.id}.`
+        : `${chosen.length} APIs now use Session ${result.id}.`;
+      if (ui.demo && name) {
+        const others = choices.filter(({ box }) => !box.checked).map(({ service }) => service.name);
+        if (others.length === 2) message += ` ${others.join(" and ")} are unchanged.`;
+      }
+      ui.notify(message);
     },
     "primary",
   );
   const summary = el("p", "", "small muted");
   summary.setAttribute("aria-live", "polite");
-  const sample = btn("Paste sample", () => {
-    if (!input.readOnly) input.value = "TEST_A";
-  });
   function review() {
     const next = existing.value;
     const chosen = checked();
+    if (chosen.length) {
+      selectionError.hidden = true;
+      selectionError.textContent = "";
+      targets.removeAttribute("aria-describedby");
+    }
     const replacing = chosen.some(({ owner }) => owner && owner.id !== next);
     submit.textContent = replacing ? "Replace assignment" : "Assign";
+    const destination = next || (usingSample() ? `Sample ${demo.id} · 30 min` : "New");
     summary.textContent = chosen
       .map(
-        ({ service, owner }) => `${service.name} · ${owner?.id ?? "Unassigned"} → ${next || "New"}`,
+        ({ service, owner }) => `${service.name} · ${owner?.id ?? "Unassigned"} → ${destination}`,
       )
       .join(" / ");
     label.hidden = sample.hidden = !!next;
@@ -168,6 +221,7 @@ export function tokenEditor(
   targets.addEventListener("change", review);
   existing.addEventListener("change", () => {
     input.value = "";
+    resetSample();
     review();
   });
   review();
@@ -185,7 +239,8 @@ export function tokenEditor(
   if (ui.demo) panel.append(sample);
   panel.append(summary, errors, actions);
   root.append(panel);
-  input.focus();
+  firstControl.focus({ preventScroll: true });
+  panel.scrollIntoView({ block: "start" });
   return () => {
     active = false;
     input.value = "";

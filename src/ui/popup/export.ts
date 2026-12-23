@@ -1,5 +1,6 @@
 import { type ExportFormat, isCurrent, type Preview, previewReport } from "../../contracts/export";
 import { type Report, validateReport } from "../../contracts/report";
+import { simulationSummary } from "./simulation-summary";
 import { btn, el, type Panel, type UI } from "./ui";
 
 export function createExport(simulator: { latest: () => Report | null }): Panel {
@@ -84,14 +85,18 @@ export function createExport(simulator: { latest: () => Report | null }): Panel 
       card.append(el("p", result.code, "danger"));
       return;
     }
-    const { attempt, scenario, verdict } = result.value;
+    const { attempt, scenario } = result.value;
     if (preview && !isCurrent(preview, result.value, ui.revision)) {
       ui.audit("STALE_PREVIEW", "Export", preview.attempt);
       preview = null;
       card.append(el("p", "Preview expired · STALE_PREVIEW", "warning"));
     }
     card.append(
-      el("strong", `${scenario.kind} · Attempt ${attempt} · ${verdict}`),
+      el(
+        "strong",
+        `Last simulation · ${scenario.kind === "TIME" ? "Time" : "HTTP"} · Attempt ${attempt}`,
+      ),
+      el("p", simulationSummary(result.value), "attempt-summary"),
       el(
         "p",
         "Review the synthetic data before copying. Nothing is sent to an AI service.",

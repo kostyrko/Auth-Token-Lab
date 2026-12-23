@@ -4,7 +4,7 @@ import { tokenActions } from "./token-actions";
 import { appendClaims, description } from "./token-claims";
 import { tokenClock } from "./token-clock";
 import { inputMessages, testTokenInput } from "./token-editor";
-import { btn, el, type Panel, type UI } from "./ui";
+import { btn, el, type Panel, type SimulationSeed, type UI } from "./ui";
 
 export function exampleJWT() {
   const encode = (data: object) =>
@@ -22,14 +22,18 @@ export function exampleJWT() {
   return [encode({ typ: "JWT" }), encode(payload), "example"].join(".");
 }
 
-export function createInspector(startWithExample = false): Panel {
+type Inspector = Panel & { simulationSeed: () => SimulationSeed | undefined };
+
+export function createInspector(startWithExample = false): Inspector {
   const values = new EphemeralValues();
+  let seed: SimulationSeed | undefined;
   let dispose: (() => void) | undefined;
   let update: (() => void) | undefined;
   function clear() {
     dispose?.();
     dispose = undefined;
     update = undefined;
+    seed = undefined;
     values.clear();
   }
   function render(root: HTMLElement, ui: UI) {
@@ -48,6 +52,9 @@ export function createInspector(startWithExample = false): Panel {
       input.focus();
     }
     const input = testTokenInput(() => reject("INVALID_CHARACTERS"));
+    input.addEventListener("input", () => {
+      error.textContent = "";
+    });
     label.append(input);
     dispose = () => {
       input.value = "";
@@ -76,27 +83,33 @@ export function createInspector(startWithExample = false): Panel {
         );
       };
       update();
+      if (facts.parseStatus === "UNVERIFIED" && facts.dates.exp !== undefined) {
+        seed = { targets: [1], example: sample, ...facts.dates };
+        const simulate = btn(
+          "Simulate expiry",
+          () => {
+            if (seed && card.isConnected) ui.go("Simulator");
+          },
+          "primary",
+        );
+        const hint = el(
+          "p",
+          "Simulation keeps only the time fields and clears this token.",
+          "small muted",
+        );
+        hint.id = "simulate-expiry-hint";
+        simulate.setAttribute("aria-describedby", hint.id);
+        card.append(simulate, hint);
+      }
       dispose = tokenActions(
         card,
         { id, source: sample ? "Demo" : "Manual" },
         values,
         ui,
         facts,
-        true,
+        "inspect",
       );
       appendClaims(card, facts, ui.expectedTtl);
-      if (facts.parseStatus === "UNVERIFIED" && facts.dates.exp !== undefined) {
-        const simulate = btn(
-          "Simulate expiry",
-          () => ui.simulate({ targets: [1], ...facts.dates }),
-          "primary",
-        );
-        simulate.title = "Use these timestamps in Simulator. The test token is cleared.";
-        card.append(
-          el("p", "Simulation keeps only the time fields and clears this token.", "small muted"),
-          simulate,
-        );
-      }
       card.append(another);
       root.scrollTop = 0;
       back.focus({ preventScroll: true });
@@ -130,5 +143,5 @@ export function createInspector(startWithExample = false): Panel {
       show(true);
     }
   }
-  return { render, clear, leave: clear, tick: () => update?.() };
+  return { render, clear, leave: clear, tick: () => update?.(), simulationSeed: () => seed };
 }

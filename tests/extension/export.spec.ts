@@ -18,6 +18,7 @@ test("QA-33 handles a denied HTTP prompt copy offline without claiming success",
   await action(app, "HTTP").click();
   await app.getByRole("combobox", { name: "HTTP scenario" }).selectOption("REFRESH_OK");
   await app.getByRole("combobox", { name: "Expected outcome" }).selectOption("");
+  await action(app, "Run sequence").click();
   await action(app, "Export").click();
   await action(app, "Preview AI prompt").click();
   const shown = app.getByTestId("export-preview");

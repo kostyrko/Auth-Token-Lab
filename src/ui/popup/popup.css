@@ -202,6 +202,9 @@ main > * {
 .session-toolbar {
   justify-content: space-between;
 }
+.tab-start span {
+  flex: 1 1 150px;
+}
 .session-toolbar .primary {
   margin-left: auto;
 }
@@ -273,6 +276,9 @@ fieldset .row {
 .danger {
   color: var(--bad);
 }
+.tab-test .danger:empty {
+  display: none;
+}
 .warning {
   color: var(--warn);
 }
@@ -321,7 +327,7 @@ footer .quiet {
   white-space: nowrap;
   flex-shrink: 0;
 }
-#taller,
+#separate-window,
 #guide-shortcut {
   color: var(--accent);
 }
@@ -330,14 +336,15 @@ footer .quiet {
 }
 #version {
   flex: 1;
+  min-width: min-content;
   overflow-wrap: normal;
 }
 
 footer {
-  padding: 6px 14px;
+  padding: 6px 10px;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px;
   border-top: 1px solid var(--line);
 }
 dialog {
@@ -407,6 +414,15 @@ label {
   .grid {
     grid-template-columns: 1fr;
   }
+  #mode {
+    padding-inline: 6px;
+  }
+  #help,
+  #settings {
+    padding: 4px;
+  }
+}
+@media (max-width: 410px) {
   footer {
     gap: 3px;
     padding: 5px 6px;
@@ -418,13 +434,6 @@ label {
   footer .quiet {
     font-size: 13px;
     padding: 5px 3px;
-  }
-  #mode {
-    padding-inline: 6px;
-  }
-  #help,
-  #settings {
-    padding: 4px;
   }
 }
 :root [hidden] {

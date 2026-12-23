@@ -1,7 +1,7 @@
-export type Target = { tabId: number; documentId: string; windowId: number };
+export type Target = { tabId: number; documentId: string; windowId: number; site?: string };
 export type Failure = "Unavailable" | "Denied" | "Context lost" | "Read failed" | "Timeout";
 export type Outcome<T> = { ok: true; value: T } | { ok: false; error: Failure };
-type Inspect = () => Promise<Target>;
+type Inspect = (source?: Target) => Promise<Target>;
 class Rejected extends Error {
   reason: Failure;
   constructor(reason: Failure) {
@@ -9,14 +9,22 @@ class Rejected extends Error {
     this.reason = reason;
   }
 }
-export async function inspectTab(): Promise<Target> {
+export async function inspectTab(source?: Target): Promise<Target> {
   const api = globalThis.chrome;
   if (!api?.tabs || !api.scripting) throw new Rejected("Unavailable");
-  const [tab] = await api.tabs.query({ active: true, currentWindow: true });
+  // A separate window's active tab is the extension itself. Never fall back
+  // to a different page if the original tab moved or its document changed.
+  const tab = source
+    ? await api.tabs.get(source.tabId).catch(() => undefined)
+    : (await api.tabs.query({ active: true, currentWindow: true }))[0];
+  if (source && (tab?.id !== source.tabId || tab.windowId !== source.windowId))
+    throw new Rejected("Context lost");
   if (!tab?.id || !tab.url || !/^https?:\/\//.test(tab.url)) throw new Rejected("Unavailable");
   const frames = await api.scripting
     .executeScript({
-      target: { tabId: tab.id, frameIds: [0] },
+      target: source
+        ? { tabId: source.tabId, documentIds: [source.documentId] }
+        : { tabId: tab.id, frameIds: [0] },
       world: "ISOLATED",
       func: () => true,
     })
@@ -26,14 +34,19 @@ export async function inspectTab(): Promise<Target> {
   const frame = frames[0];
   if (frames.length !== 1 || frame?.frameId !== 0 || !frame.documentId || frame.result !== true)
     throw new Rejected("Read failed");
-  return { tabId: tab.id, documentId: frame.documentId, windowId: tab.windowId };
+  return {
+    tabId: tab.id,
+    documentId: frame.documentId,
+    windowId: tab.windowId,
+    site: new URL(tab.url).host,
+  };
 }
 function same(a: Target, b: Target) {
   return a.tabId === b.tabId && a.documentId === b.documentId && a.windowId === b.windowId;
 }
 
-export function createGate(onLoss: () => void, inspect: Inspect = inspectTab) {
-  let bound: Target | undefined;
+export function createGate(onLoss: () => void, inspect: Inspect = inspectTab, source?: Target) {
+  let bound = source;
   let generation = 0;
   let paused = false;
   let stopped = false;
@@ -72,13 +85,13 @@ export function createGate(onLoss: () => void, inspect: Inspect = inspectTab) {
     pending = true;
     try {
       const value = await limited(async () => {
-        const before = await inspect();
+        const before = await inspect(source);
         if (id !== generation) return;
         if (bound && !same(bound, before)) throw new Rejected("Context lost");
         bound = before;
         const result = await collect(before, index);
         if (id !== generation) return;
-        const after = await inspect().catch(() => {
+        const after = await inspect(source).catch(() => {
           throw new Rejected("Context lost");
         });
         if (!same(before, after)) throw new Rejected("Context lost");
@@ -101,7 +114,7 @@ export function createGate(onLoss: () => void, inspect: Inspect = inspectTab) {
   async function verify() {
     const id = generation;
     if (stopped || paused || !bound || pending) return false;
-    const current = await limited(inspect).catch(() => undefined);
+    const current = await limited(() => inspect(source)).catch(() => undefined);
     if (id !== generation) return false;
     if (current && same(current, bound)) return true;
     invalidate();
@@ -120,12 +133,14 @@ export function createGate(onLoss: () => void, inspect: Inspect = inspectTab) {
     const updated = (id: number, change: chrome.tabs.OnUpdatedInfo) => {
       if (change.status === "loading") removed(id);
     };
-    tabs.onActivated.addListener(activated);
+    if (source) tabs.onDetached.addListener(removed);
+    else tabs.onActivated.addListener(activated);
     tabs.onUpdated.addListener(updated);
     tabs.onRemoved.addListener(removed);
     tabs.onReplaced.addListener(replaced);
     return () => {
-      tabs.onActivated.removeListener(activated);
+      if (source) tabs.onDetached.removeListener(removed);
+      else tabs.onActivated.removeListener(activated);
       tabs.onUpdated.removeListener(updated);
       tabs.onRemoved.removeListener(removed);
       tabs.onReplaced.removeListener(replaced);
@@ -134,6 +149,7 @@ export function createGate(onLoss: () => void, inspect: Inspect = inspectTab) {
   return {
     read,
     verify,
+    target: () => (pending || paused || stopped ? undefined : bound),
     watch,
     invalidate,
     pause() {

@@ -1,7 +1,8 @@
+import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { type ESTree, parseSync } from "vite";
+import { type ESTree, minifySync, parseSync, Visitor } from "vite";
 
 // Synthetic values only. TEST_A and TEST_B are intentional Demo data.
 export const canaries = {
@@ -78,6 +79,12 @@ const blockedGlobals = new Set([
   "postMessage",
   "localStorage",
   "sessionStorage",
+  "storageArea",
+  "onstorage",
+  "__atlEntry",
+  "getItem",
+  "setItem",
+  "removeItem",
   "indexedDB",
   "cookieStore",
   "caches",
@@ -86,16 +93,110 @@ const blockedGlobals = new Set([
 
 function memberKey(node: ESTree.MemberExpression) {
   if (!node.computed && node.property.type === "Identifier") return node.property.name;
-  return node.property.type === "Literal" ? String(node.property.value) : "";
+  return staticText(node.property) ?? "";
+}
+
+// Vite can emit static templates in place of string literals.
+function staticText(node: ESTree.Node | null | undefined) {
+  if (node?.type === "Literal" && typeof node.value === "string") return node.value;
+  if (node?.type === "TemplateLiteral" && node.expressions.length === 0)
+    return node.quasis[0]?.value.cooked;
+}
+
+function workspaceMessage(call: ESTree.CallExpression, target: ESTree.MemberExpression) {
+  const runtime = target.object;
+  if (
+    call.optional ||
+    target.computed ||
+    target.optional ||
+    runtime.type !== "MemberExpression" ||
+    runtime.computed ||
+    runtime.optional ||
+    memberKey(runtime) !== "runtime" ||
+    runtime.object.type !== "Identifier" ||
+    runtime.object.name !== "chrome" ||
+    call.arguments.length !== 1
+  )
+    return false;
+  const [message] = call.arguments;
+  if (staticText(message) === "claim-workspace") return true;
+  if (message?.type !== "ArrayExpression" || message.elements.length !== 4) return false;
+  const [action, ...ids] = message.elements;
+  if (staticText(action) !== "open-workspace") return false;
+  let source: string | undefined;
+  return ids.every((id, index) => {
+    if (
+      id?.type !== "MemberExpression" ||
+      id.computed ||
+      id.optional ||
+      id.object.type !== "Identifier" ||
+      blockedGlobals.has(id.object.name) ||
+      memberKey(id) !== ["tabId", "windowId", "documentId"][index]
+    )
+      return false;
+    source ??= id.object.name;
+    return source === id.object.name;
+  });
+}
+
+// Pin checkEntry and its single ISOLATED caller in platform/chrome/missing-entry.ts.
+// Review both before changing this hash. Canonicalize local binding names only.
+// Compression would erase unused calls or branches that the audit must reject.
+const entryPairHash = "a1ae379d21730e527c98718f6e30ba9ae6a02698262a184fb325223d339f6e73";
+
+function renameBindings(source: string) {
+  const result = minifySync("check.mjs", source, { module: true, mangle: true, compress: false });
+  if (result.errors.length) throw new Error();
+  return result.code;
+}
+
+function reviewedEntryCheck(program: ESTree.Program, text: string) {
+  const index = program.body.findIndex(
+    (node) =>
+      node.type === "FunctionDeclaration" &&
+      text.slice(node.start, node.end).includes("window.localStorage"),
+  );
+  const check = program.body[index];
+  const caller = program.body[index + 1];
+  if (check?.type !== "FunctionDeclaration" || !check.id || caller?.type !== "FunctionDeclaration")
+    return;
+  const pair = renameBindings(text.slice(check.start, caller.end));
+  if (createHash("sha256").update(pair).digest("hex") !== entryPairHash) return;
+
+  // Without its declaration the callback is a free identifier. The scope-aware
+  // renamer leaves that reference intact and renames unrelated shadowing locals.
+  // Reject direct calls, aliases and any second use outside the pinned caller.
+  const rest = renameBindings(`${text.slice(0, check.start)}\n${text.slice(check.end)}`);
+  const parsed = parseSync("rest.js", rest);
+  if (parsed.errors.length) return;
+  const name = check.id.name;
+  let uses = 0;
+  // A minified binding can coincidentally have the same name as e.g. tab.id.
+  const keys = new Set<number>();
+  new Visitor({
+    MemberExpression(node) {
+      if (!node.computed) keys.add(node.property.start);
+    },
+    Property(node) {
+      if (!node.computed && !node.shorthand) keys.add(node.key.start);
+    },
+    Identifier(node) {
+      if (node.name === name && !keys.has(node.start)) uses++;
+    },
+  }).visit(parsed.program);
+  return uses === 1 ? check : undefined;
 }
 
 // Parse the emitted JavaScript without executing it. String labels such as
 // "fetch" used to classify performance entries must remain valid.
 function safeScript(text: string): boolean {
   if (/sourceMappingURL\s*=/.test(text)) return false;
-  const parsed = parseSync("popup.js", text);
+  const parsed = parseSync("popup.js", text, { showSemanticErrors: true });
   if (parsed.errors.length) return false;
+  const program = parsed.program;
+  const approvedCheck = reviewedEntryCheck(program, text);
   function inspect(node: ESTree.Node): boolean {
+    if (node === approvedCheck) return true;
     switch (node.type) {
       case "ImportDeclaration":
       case "ImportExpression":
@@ -116,6 +217,14 @@ function safeScript(text: string): boolean {
       case "CallExpression": {
         const target = node.callee;
         if (
+          staticText(node.arguments[0]) === "storage" &&
+          ((target.type === "MemberExpression" && memberKey(target) === "addEventListener") ||
+            (target.type === "Identifier" && target.name === "addEventListener"))
+        )
+          return false;
+        if (target.type === "MemberExpression" && memberKey(target) === "sendMessage")
+          return workspaceMessage(node, target);
+        if (
           target.type !== "MemberExpression" ||
           target.object.type !== "Identifier" ||
           target.object.name !== "window" ||
@@ -134,15 +243,7 @@ function safeScript(text: string): boolean {
           approved.some(
             (args) =>
               node.arguments.length === args.length &&
-              node.arguments.every((arg, index) => {
-                if (arg.type === "Literal") return arg.value === args[index];
-                return (
-                  arg.type === "TemplateLiteral" &&
-                  arg.expressions.length === 0 &&
-                  arg.quasis.length === 1 &&
-                  arg.quasis[0]?.value.cooked === args[index]
-                );
-              }),
+              node.arguments.every((arg, index) => staticText(arg) === args[index]),
           )
         );
       }
@@ -195,7 +296,7 @@ function safeScript(text: string): boolean {
       !child || typeof child !== "object" || !("type" in child) || inspect(child as ESTree.Node)
     );
   }
-  return inspect(parsed.program);
+  return inspect(program);
 }
 
 function safeMarkup(html: string, js: string, css: string) {
@@ -234,11 +335,9 @@ function safeGuide(html: string) {
   return inertMarkup(shell.replace(/\shref="#[a-z-]+"/g, ""));
 }
 
-// The only allowed install listener opens a fixed local URL. Keep tabs.create
-// prohibited in the popup and reject all other worker code in both packages.
-const installWorker = `chrome.runtime.onInstalled.addListener(({ reason }) => {
-  if (reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL("guide.html") });
-});`;
+// Pin the reviewed guide launcher and one-time workspace handoff in both builds.
+// Recheck public/install.js before updating its SHA-256 (LF line endings).
+const installWorkerHash = "6de9a48a4014eaa5a0fb40bc8046a24dbf01cb7092995f0b35797f3bff35c1e6";
 
 function localStyles(css: string) {
   return !/@import|url\s*\(|image-set\s*\(|sourceMappingURL|\/\//i.test(css);
@@ -391,7 +490,10 @@ export function auditPrivacy(
     probe("markup", () => safeGuide(bundled("guide.html")));
     probe("styles", () => localStyles(bundled("guide.css")));
     probe("styles", () => localStyles(read(join(dist, "assets", css)).toString()));
-    probe("script", () => bundled("install.js").trim().replaceAll("\r\n", "\n") === installWorker);
+    probe("script", () => {
+      const worker = bundled("install.js").replaceAll("\r\n", "\n");
+      return createHash("sha256").update(worker).digest("hex") === installWorkerHash;
+    });
     probe("script", () => safeScript(read(join(dist, "assets", js)).toString()));
     return true;
   });

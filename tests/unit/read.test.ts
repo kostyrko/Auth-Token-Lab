@@ -7,6 +7,7 @@ const O1 = "https://first.example.test";
 const O2 = `${O1}:8443`;
 const origins = { O1, O2, O3: `${O1}:9443` };
 const session = { session: "session-a", opened: 100 };
+const workspace = { session: "workspace-a", opened: 200, workspace: true };
 const row = (name: string, startTime = 0, initiatorType = "fetch") => ({
   name,
   startTime,
@@ -32,6 +33,8 @@ describe("isolated resource adapter", () => {
   });
   afterEach(() => {
     Reflect.deleteProperty(globalThis, "__atlIndex");
+    for (const key of Object.keys(globalThis))
+      if (key.startsWith("__atlWorkspaceIndex_")) Reflect.deleteProperty(globalThis, key);
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -223,6 +226,55 @@ describe("isolated resource adapter", () => {
     expect(readResources({ ...session, attempt: 3 })).toBeNull();
     expect(getEntriesByType).toHaveBeenCalledTimes(1);
     expect(read(5).epoch).not.toBe(first.epoch);
+  });
+
+  it("keeps toolbar and separate window identities independent through refresh and Stop", () => {
+    buffer = [row(`${O1}/api/web`)];
+    const toolbar = read();
+    const detached = read(1, workspace);
+    expect(detached.epoch).not.toBe(toolbar.epoch);
+    expect(detached.groups[0]?.id).not.toBe(toolbar.groups[0]?.id);
+    expect(read(2, { workspace: false })).toEqual(toolbar);
+    expect(read(2, workspace)).toEqual(detached);
+
+    expect(readResources({ ...session, attempt: 3, stop: true })).toBeNull();
+    expect(read(3, workspace)).toEqual(detached);
+    const reopened = read(1, { session: "session-b", opened: 300 });
+    expect(readResources({ ...workspace, attempt: 5, stop: true })).toBeNull();
+    expect(readResources({ ...workspace, attempt: 4 })).toBeNull();
+    expect(read(2, { session: "session-b", opened: 300 })).toEqual(reopened);
+    expect(read(6, workspace).epoch).not.toBe(detached.epoch);
+  });
+
+  it("lets two separate windows refresh and stop without disrupting each other", () => {
+    buffer = [row(`${O1}/api/web`)];
+    const toolbar = read();
+    const first = read(1, workspace);
+    const next = { ...workspace, session: "workspace-b", opened: 300 };
+    const second = read(1, next);
+    expect(second.epoch).not.toBe(first.epoch);
+    expect(read(2, workspace)).toEqual(first);
+    expect(readResources({ ...workspace, attempt: 3, stop: true })).toBeNull();
+    expect(readResources({ ...workspace, attempt: 2 })).toBeNull();
+    expect(read(2, next)).toEqual(second);
+    expect(read(2)).toEqual(toolbar);
+    vi.advanceTimersByTime(300_000);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(Object.keys(globalThis).filter((k) => k.startsWith("__atlWorkspaceIndex_"))).toEqual([]);
+  });
+
+  it("expires the separate window index without expiring a more recent toolbar refresh", () => {
+    buffer = [row(`${O1}/api/web`)];
+    const toolbar = read();
+    const detached = read(1, workspace);
+    vi.advanceTimersByTime(299_999);
+    expect(read(2)).toEqual(toolbar);
+    vi.advanceTimersByTime(1);
+    expect(vi.getTimerCount()).toBe(1);
+    expect(read(3)).toEqual(toolbar);
+    expect(read(2, workspace).groups[0]?.id).not.toBe(detached.groups[0]?.id);
+    vi.advanceTimersByTime(300_000);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("contains exception details and preserves the previous expiry timer", () => {

@@ -1,11 +1,12 @@
 import { createDiscovery } from "../../platform/chrome/discovery";
+import type { Target } from "../../platform/chrome/gate";
 import type { Reading } from "../../platform/chrome/read";
 import { btn, el, type Service, type UI } from "./ui";
 
 const guidance = {
   Candidate: "A possible API. Unrecognized paths from the same origin share this label.",
   "Known prefix": "A request path matched a naming rule. Check the suggested service name.",
-  "Refresh APIs": "Rescan this tab’s recent requests without renewing any tokens.",
+  "Refresh APIs": "Rescan the original tab’s recent requests without renewing any tokens.",
   Pause: "Keep the last list and pause scans and assignments. The token clock keeps running.",
   Resume: "Scan this page again to update the list.",
   Stop: "Clear all services and token assignments. Reopen the popup to scan again.",
@@ -40,8 +41,10 @@ export function createServices(
   onLoss: () => void,
   prune: (ids: string[]) => void,
   confirmChoice: (question: string, action: () => void, details: string) => void,
-  manualOnly = false,
+  standalone = false,
+  source?: Target,
 ) {
+  const manualOnly = standalone && !source;
   let discovery: ReturnType<typeof createDiscovery> | undefined;
   const aliases = new Map<string, string>();
   let status = "";
@@ -103,6 +106,7 @@ export function createServices(
             : result.error;
       ui.audit(result.error, "APIs", index);
       if (epoch) {
+        epoch = "";
         ui.services = ui.services.filter((s) => s.source === "Manual");
         prune(ui.services.map((s) => s.id));
         aliases.clear();
@@ -118,7 +122,11 @@ export function createServices(
     discovery = undefined;
     epoch = "";
     aliases.clear();
-    status = stopped ? "Detection stopped · Reopen to start again" : "";
+    status = stopped
+      ? source
+        ? "Disconnected. Open a new window from the toolbar on the page you want to test."
+        : "Detection stopped · Reopen to start again"
+      : "";
     pending = paused = limited = changed = false;
     blocked = stopped;
   }
@@ -139,11 +147,12 @@ export function createServices(
     if (ui.demo || stopped) return;
     if (manualOnly) {
       blocked = true;
-      status = "Use the toolbar on a site to detect APIs. Here you can add a service alias.";
+      status =
+        "To see APIs here, open the toolbar on your test page, let it scan, then choose Separate window.";
       update();
       return;
     }
-    discovery = createDiscovery(() => stop(true));
+    discovery = createDiscovery(() => stop(true), source);
     void read();
   }
   function edit(container: HTMLElement, service?: Service) {
@@ -220,7 +229,7 @@ export function createServices(
         confirmChoice(
           "Stop detection and clear assigned tokens?",
           () => stop(false),
-          "All services, aliases and assigned tokens will be removed. History stays in this popup. Reopen it to detect APIs again.",
+          "All services, aliases and assigned tokens will be removed. History stays in this session. Reopen the toolbar popup to detect APIs again.",
         );
       });
       stopButton.title = guidance.Stop;
@@ -291,6 +300,15 @@ export function createServices(
     start,
     clear,
     render,
+    workspaceSource() {
+      if (pending) return "scanning" as const;
+      if (paused) return "paused" as const;
+      return epoch ? discovery?.target() : undefined;
+    },
+    target: () => (epoch && !pending && !paused && !blocked ? discovery?.target() : undefined),
+    refresh: read,
+    stop: () => stop(false),
+    connected: () => !!source && !stopped,
     assignmentBlock,
     state: () =>
       ui.demo
@@ -305,6 +323,7 @@ export function createServices(
                 ? "Finding APIs…"
                 : "On demand",
     verify: async () =>
-      !ui.services.some((s) => s.source === "Detected") || !!(await discovery?.verify()),
+      (!epoch && !ui.services.some((s) => s.source === "Detected")) ||
+      !!(await discovery?.verify()),
   };
 }

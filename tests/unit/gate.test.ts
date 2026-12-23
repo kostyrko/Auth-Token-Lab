@@ -70,6 +70,32 @@ it("checks again before binding", async () => {
   doc = { ...a, documentId: "reload" };
   expect(await gate.verify()).toBe(false);
 });
+it("never scans a different tab or document if the source changed before the window opened", async () => {
+  const query = vi.fn();
+  const get = vi
+    .fn()
+    .mockResolvedValue({ id: a.tabId, windowId: a.windowId, url: "https://site.test/" });
+  const executeScript = vi
+    .fn()
+    .mockResolvedValue([{ frameId: 0, documentId: "replacement", result: true }]);
+  vi.stubGlobal("chrome", { tabs: { query, get }, scripting: { executeScript } });
+  const lost = vi.fn();
+  const collect = vi.fn(async () => 1);
+  const read = () => createGate(lost, undefined, a).read(collect);
+  expect(await read()).toBeUndefined();
+  expect(executeScript).toHaveBeenCalledWith(
+    expect.objectContaining({ target: { tabId: a.tabId, documentIds: [a.documentId] } }),
+  );
+  get.mockResolvedValueOnce({ id: a.tabId, windowId: 8, url: "https://site.test/" });
+  expect(await read()).toBeUndefined();
+  get.mockRejectedValueOnce(new Error("Tab closed"));
+  expect(await read()).toBeUndefined();
+  expect(get).toHaveBeenCalledWith(a.tabId);
+  expect(query).not.toHaveBeenCalled();
+  expect(executeScript).toHaveBeenCalledOnce();
+  expect(lost).toHaveBeenCalledTimes(3);
+  expect(collect).not.toHaveBeenCalled();
+});
 it("separates unavailable, denied and failed and never forwards exception text", async () => {
   const query = vi.fn().mockResolvedValue([{ id: 1, url: "chrome://settings/" }]);
   const executeScript = vi.fn().mockRejectedValue(new Error("PRIVATE"));

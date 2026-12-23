@@ -27,7 +27,8 @@ export function tokenClock(card: HTMLElement, id: string | null, facts: TokenFac
     area.append(el("small", `Expires ${utc(facts.dates.exp)}`, "muted"));
   if (facts.parseStatus === "UNVERIFIED" || facts.parseStatus === "FIXTURE") card.append(area);
   return (result: ReturnType<typeof inspectTime>, warn: boolean) => {
-    status.textContent = result.status;
+    status.textContent =
+      result.status === "IN_WINDOW" ? "Within the token’s time window" : result.status;
     status.title = explanations[result.status];
     status.className =
       result.status === "IN_WINDOW" ? "good" : result.status === "EXPIRED" ? "danger" : "muted";
