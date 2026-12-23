@@ -18,63 +18,276 @@
     </div>
   </header>
   <div class="wrap layout">
-    <nav aria-label="On this page">
+    <a class="browse" href="#topics">Browse all topics ↓</a>
+    <nav id="topics" aria-label="On this page" tabindex="-1">
       <strong>On this page</strong>
-      <a href="#start">Try a sample</a>
-      <!-- online-links -->
-      <a href="#tab">Keep a test token per API</a>
-      <a href="#site">Find APIs on a QA page</a>
-      <a href="#inspect">Read a test token</a>
-      <a href="#apis">Split a shared token</a>
-      <a href="#time">Test expiry</a>
-      <a href="#http">Explain a 401 or 403</a>
+      <a href="#latest">See the latest token per API</a>
+      <a href="#security">Run a QA site check</a>
+      <a href="#checks">Choose a scenario</a>
+      <a href="#evidence">Read the evidence</a>
+      <a href="#self-check">Test your judgment</a>
+      <a href="#saved">Find and change saved tokens</a>
       <a href="#storage">Test a missing entry</a>
+      <!-- online-links -->
+      <a href="#tab">Save your own test tokens</a>
+      <a href="#site">Find APIs on a QA page</a>
+      <a href="#inspect">Read or compare tokens</a>
+      <a href="#sample">Try a sample</a>
+      <a href="#apis">Split a shared token</a>
+      <a href="#time">Simulate expiry</a>
+      <a href="#http">Explain a 401 or 403</a>
       <a href="#cookies">Compare cookie dates</a>
       <a href="#results">History and export</a>
-      <a href="#labs">Experimental tools</a>
+      <a href="#labs">Compare, Inject, Generate tests</a>
+      <a href="#status">What this version can do</a>
       <a href="#help">Common questions</a>
     </nav>
     <main>
       <section id="start">
         <div class="hero">
           <div class="intro">
-            <span class="kicker">Quick start · 2 minutes</span>
-            <h1>Did the token expire?</h1>
-            <p>A report download failed. Check whether a sample token lists the download permission, then see what happens the second it expires.</p>
-            <a class="button" href="./popup.html#example" target="_blank" rel="noopener noreferrer">Try a sample token <span aria-hidden="true">↗</span></a>
-            <small>A new tab opens with a built-in example. No sign-in needed.</small>
+            <span class="kicker">QA tests · Chrome extension</span>
+            <h1>See the token your app sends to each API</h1>
+            <p>Turn it on for your QA tab, then use the app as usual. For each API you see the last token the app sent and how long it stays valid. Copy it or read what’s inside. You paste nothing and the app stays as it is.</p>
+            <div class="routes">
+              <a class="button" href="#latest">Set it up <span aria-hidden="true">↓</span></a>
+              <a class="button" href="./popup.html#example" target="_blank" rel="noopener noreferrer">Try a sample token <span aria-hidden="true">↗</span></a>
+            </div>
+            <small>You need the extension, an approved test site and a test account. The sample opens in a new tab with built-in data.</small>
+            <small>Testing what happens after sign-out or expiry? <a href="#security">Check a QA site</a>. Already have a QA token? <a href="#tab">Save it for one API</a>.</small>
           </div>
           <div class="sample">
-            <div class="pair"><b>Example JWT</b><span>Sample</span></div>
+            <div class="pair"><b>Reports API</b><span>Example</span></div>
             <dl>
-              <dt>Role</dt><dd>viewer</dd>
-              <dt>Permission</dt><dd>reports:download</dd>
-              <dt>Lifetime</dt><dd>30 min</dd>
+              <dt>Last request</dt><dd>12 s ago</dd>
+              <dt>Token</dt><dd>••••••••</dd>
+              <dt>Time left</dt><dd>41m 10s left</dd>
             </dl>
-            <div class="progress" aria-hidden="true"></div>
-            <div class="pair"><small>At launch</small><b>20 min left</b></div>
+            <a href="#reads">What does it read and keep? ↓</a>
           </div>
         </div>
-        <p>An app sends a token with a request so a service can check access. A JSON Web Token (JWT) can list facts called <strong>claims</strong>, such as a role or an expiry time.</p>
-        <ol class="steps">
-          <li><b>Check the permission.</b> Find <code>reports:download</code> in <strong>Permissions &amp; metadata</strong>. The sample lists it. Only the server can confirm whether the download is allowed.</li>
-          <li><b>Check the dates.</b> Expand <strong>Issued, usable and expiry times</strong>. This token lasts 30 minutes. It was issued 10 minutes before you opened it, so it starts with 20 minutes left.</li>
-          <li><b>Skip the wait.</b> Choose <strong>Simulate expiry</strong>. Click <strong>exp − 1s</strong> for one second before expiry, then <strong>At exp</strong> for the exact expiry time. The test clock moves from 29 min 59 s to 30 min. The sample is now expired on that clock.</li>
-        </ol>
-        <aside><b>What can you report?</b> The sample declares the permission and reaches its time limit at 30 minutes. To explain a failed download, check the timing and response on your QA site. The simulator makes no request.</aside>
         <!-- online-scope -->
       </section>
-      <section id="tab">
-        <span class="kicker">Chrome extension only</span>
-        <h2>Which test token belongs to Reports?</h2>
-        <p>An API is a service the app calls to do a job. Suppose your team gives you separate test tokens for Web and Reports. Keep each with its API so you can copy the right one. The lab detects APIs on your QA page. It never collects sign-in tokens from live requests.</p>
+      <section id="latest">
+        <span class="kicker">Chrome extension only · Real QA site</span>
+        <h2>Which token did the app really send?</h2>
+        <p><b>Why.</b> A download works in the morning and fails after lunch. In between, the app renewed the session by itself. If you copy a token from an old note, you test the wrong permissions. This view shows the token each API was sent last.</p>
+        <p><b>What.</b> After you enable it, the extension reads the Bearer token from the app’s own requests in one tab. Bearer is the word most apps put before a token when they send it. You paste nothing and the app stays as it is.</p>
         <ol class="steps">
-          <li>Open your QA page and use the feature you’re checking. Click the flask and wait for the scan. Choose <strong>Separate window → Open window</strong> before adding samples so you can keep working on the page.</li>
-          <li>In the new window choose <strong>Tokens → Test this tab</strong>. Select the API for your test, enter the sample your team supplied and choose <strong>Save token</strong>.</li>
-          <li>For a JWT, open <strong>JWT claims</strong> to check permissions and expiry. Choose <strong>Copy token</strong> or <strong>Copy with Bearer</strong> to match the <a href="#copy">field in your test tool</a>.</li>
-          <li>When your team gives you a newer sample, choose <strong>Replace token</strong> for that API, enter the new sample and save it. Choose <strong>Stop testing</strong> when you finish.</li>
+          <li><b>Open the right page.</b> Sign in to your approved QA site with a test account. Click the flask and choose <strong>Tokens</strong>.</li>
+          <li><b>Enable it.</b> Under <strong>Latest token per API</strong>, check the site name and choose <strong>Enable on this tab</strong>. The toolbar icon shows <strong>ON</strong>. The popup closes when you click the page, but reading continues.</li>
+          <li><b>Use the app.</b> Open a report, then reopen the extension. Each API shows its last request, its request count and the time left on its token. If nothing appears, reload the page once.</li>
+          <li><b>Choose an API.</b> Check its name first. Then use <strong>Copy token</strong>, <strong>Copy with Bearer</strong> or <strong>JWT claims</strong>. The token stays masked while you copy it.</li>
+          <li><b>See what changed.</b> When the app gets a new token, choose <strong>What changed since the last token?</strong> to compare roles, permissions, audience and dates.</li>
+          <li><b>Finish.</b> Choose <strong>Stop reading</strong>. This clears every token the extension read.</li>
         </ol>
-        <aside><b>What does “latest” mean?</b> You get the last sample you saved for this API in this session. Signing in again on the site won’t update the sample. Saving one here leaves the app’s requests unchanged.</aside>
+        <aside><b>What does “latest” mean here?</b> It’s the last token this tab sent to that API while reading was on. It doesn’t prove that the server accepted it. Another tab may use a different one.</aside>
+        <details>
+          <summary>Why does it say “Use this API on the site again before copying”?</summary>
+          <p>The page reloaded, came back from a sign-in page, or reading was paused. The app may already have a newer token. Use the feature once more and the copy buttons work again.</p>
+        </details>
+        <details>
+          <summary>An API is missing or shows “No Bearer token”. What now?</summary>
+          <p>Your site may call an API on another address. If you see <strong>Allow these API hosts</strong>, Chrome asks for your permission to read requests sent there. The permission ends when you choose <strong>Stop reading</strong>.</p>
+          <p>If the app signs in with cookies, <a href="#saved">look for its tokens in Storage</a>. Tokens sent over WebSockets or from the site’s own service worker stay invisible here. Ask a developer how the app signs in.</p>
+        </details>
+        <details>
+          <summary>Recent token changes · Compare the last ten</summary>
+          <p>Open <strong>Recent token changes</strong> to see up to ten changes across all APIs. Sending the same token again only raises its request count. Filter by API, then choose <strong>Compare with latest</strong> or <strong>Remove</strong>. <strong>Clear previous tokens</strong> keeps the latest one for each API.</p>
+        </details>
+        <details>
+          <summary>Get a new token · Does the app renew it?</summary>
+          <p>Choose <strong>Get a new token</strong>. The extension reloads the page and watches what the app sends next. You see whether the token is new or the same one again. The app decides. If it reuses a saved token, remove that token in <a href="#saved">Storage</a> or sign out and in again.</p>
+        </details>
+        <details>
+          <summary>Copy as cURL · Repeat the request in a terminal</summary>
+          <p><strong>Copy template</strong> hides IDs and leaves the token out, so you can put it in a ticket. Set the <code>TOKEN</code> variable in your terminal before you run it. <strong>Copy with token</strong> repeats the exact path and includes the token. Keep that one private.</p>
+          <p>Check the method first. A POST, PUT or DELETE runs for real. The request body and other headers aren’t included.</p>
+        </details>
+        <details>
+          <summary>Copy with a keyboard shortcut</summary>
+          <p>Choose <strong>Turn on shortcut</strong> and allow it in Chrome. Then press <strong>Alt+Shift+C</strong> (Option+Shift+C on a Mac) in any Chrome tab. It copies the latest token for the API you chose. The toolbar icon shows ✓ when it worked and ! when nothing was copied. To change the keys, open Chrome’s Extensions page and choose <strong>Keyboard shortcuts</strong> in its menu.</p>
+        </details>
+        <details>
+          <summary>Copy new tokens automatically · One API at a time</summary>
+          <p>This is off until you turn it on. Open an API that already has a token, choose <strong>Copy new tokens automatically</strong>, then <strong>Turn on automatic copy</strong>. Allow it in Chrome if asked. From then on, each new token the app sends to that API goes to your clipboard, even when the extension window is closed. The same token sent again isn’t copied.</p>
+          <p>It replaces whatever you copied before, so paste your other text first. Other apps and clipboard history can read the token. While it is on, the toolbar icon shows <strong>COPY</strong> and the card names the API. It shows ✓ after a copy and ! when a copy failed.</p>
+          <p>Choose <strong>Turn off automatic copy</strong> to end it. It also ends with <strong>Turn off shortcut</strong> or <strong>Stop reading</strong>, and when you close the tab. <strong>Pause reading</strong> holds it until you resume.</p>
+        </details>
+        <details id="reads">
+          <summary>What does the extension read and keep?</summary>
+          <p>It reads the Authorization header of the app’s API requests, only in the tab you enabled and only on that site or on hosts you allowed. It keeps Bearer tokens and drops every other value. It never reads passwords, cookies or site storage here, and it never changes a request. <a href="#saved">Tokens saved by this site</a> is a separate step.</p>
+          <p>Tokens stay in browser memory. They never reach the disk, <strong>History</strong> or exports. Reading ends and the tokens are cleared when you choose <strong>Stop reading</strong> or <strong>Clear session</strong>, close the tab, leave the site or close Chrome. It also ends after an hour without opening the extension. Copies in your clipboard remain.</p>
+        </details>
+      </section>
+      <section id="security">
+        <span class="kicker">QA site checks · Chrome extension only</span>
+        <h2>Run one check on your QA site</h2>
+        <p><b>Example.</b> Your app shows a sales report. Your session ends and the app shows a sign-in page. That looks right, but the server may still have sent the report while the screen hid it. A check compares what you saw with what your QA team can confirm. In your app, “the report” can be any protected data, such as an invoice or a customer list.</p>
+        <p>Use a disposable test account. Pick a report preview with made-up data that opens on the same page. Confirm with your team who should see it and when access should end. An API is a service the app calls to do a job. A session lets you stay signed in across actions.</p>
+        <ol class="steps">
+          <li><b>Connect the right page.</b> Open the preview on the approved QA tab. Click the flask in Chrome’s toolbar and wait for the scan. Choose <strong>Separate window → Open window</strong>. Look for <strong>Linked to original tab</strong>.</li>
+          <li><b>Choose a test.</b> Open <strong>Tokens → QA site checks</strong>. Choose <strong>Session expiry</strong> under <a href="#checks">Check</a> and the detected <strong>API</strong> for Reports. If it’s missing, <a href="#site">check the API list</a>. <strong>Missing storage entry</strong> has a <a href="#storage">separate procedure</a>.</li>
+          <li><b>Establish a baseline.</b> This is what normally happens. For an expiry or renewal check you can enter your team’s <strong>Planned deadline</strong> in local time. The tool checks your timing against this deadline, without changing either clock. Choose <strong>Start baseline</strong>. At <strong>Try the normal action now</strong>, open the preview once in the original tab. Wait for it to finish and choose <strong>Check baseline</strong>. Confirm the preview worked.</li>
+          <li><b>Compare the same action.</b> Set <strong>Expected app behavior</strong> for each service. Wait for the agreed expiry time. Choose <strong>Start comparison</strong>. At <strong>Repeat the action now</strong>, open the same preview. Wait for it to finish, then choose <strong>Check result</strong>. Compare <a href="#evidence">what you saw and what the browser reported</a>.</li>
+        </ol>
+        <aside><b>Keep each measurement and the gap between them under five minutes.</b> Start close to the agreed deadline. Switching tabs is fine. Reloading or opening another page ends the check. Leaving the checks view clears your results, so note them first.</aside>
+        <h3 id="checks">Which check should I choose?</h3>
+        <p>Expand the situation in your test plan. Each example gives you a normal app action and tells you what to confirm with your team. In the extension, open <strong>How to run and judge this check</strong> for the full list: what you need, what to expect, when to call it <strong>PASS</strong>, <strong>FAIL</strong> or <strong>INCONCLUSIVE</strong>, what evidence to keep and how to reset afterwards.</p>
+        <div class="checks">
+          <details>
+            <summary><strong>Session expiry</strong> · Does access end on time?</summary>
+            <p>For a fixed deadline of 10:30, open the report just before 10:30 and again just after. An action can restart an inactivity timer. If the required wait is too long, ask for a suitable QA setup or leave the check pending. The tool leaves the clock alone.</p>
+            <p><b>Evidence to ask for.</b> Did the server withhold the report after expiry, or had the app already renewed the session? Access on the old, expired session could mean the session stays active too long.</p>
+          </details>
+          <details>
+            <summary><strong>Shared sessions</strong> · Do two services follow the same rule?</summary>
+            <p>Choose two different services under <strong>API</strong> and <strong>Second API</strong>. Open the Web overview and a Reports summary once each. Repeat both actions after the planned session change on the same page.</p>
+            <p><b>Evidence to ask for.</b> Confirm the end time, access decision and any renewal for each service. One session might last too long. Matching responses alone cannot prove the services share a session.</p>
+          </details>
+          <details>
+            <summary><strong>Access denied</strong> · Can a viewer perform a restricted action?</summary>
+            <p>Download a sample report with an allowed role. Use your team’s approved restricted role setup on the same page and repeat the action. If the control is hidden, record that and stop there.</p>
+            <p><b>Evidence to ask for.</b> Confirm the role, the permission rule and whether the server released the report. A hidden button tells you only what the app showed. A missing permission check is a possible cause if the server released restricted data.</p>
+          </details>
+          <details>
+            <summary><strong>Inconsistent authorization</strong> · Do two features apply the same permission?</summary>
+            <p>Pick two features that show the same protected data, such as a report list and an export. Use the same restricted test role for both. Open each once through the normal screens.</p>
+            <p><b>Evidence to ask for.</b> Confirm the documented rule and the server’s decision for each API. If one refused the data and the other released it for the same role, one of them may skip the permission check. Different response codes can still both be refusals.</p>
+          </details>
+          <details>
+            <summary><strong>Session recovery</strong> · Did renewal happen before the report opened?</summary>
+            <p>Open the report while signed in. At the renewal point in your QA plan, repeat the action. Record whether the app continued, asked you to sign in or showed an error.</p>
+            <p><b>Evidence to ask for.</b> Was a new valid session in place before the report was released? Successful renewal can be correct. Access on an expired session before renewal could indicate insufficient session expiration.</p>
+          </details>
+          <details>
+            <summary><strong>Cookie lifetime</strong> · What happens at the expected end time?</summary>
+            <p>A cookie can help the browser remember a sign-in. Use the expected end time in your team’s QA policy. Open the report before and after that time. The extension leaves real cookies unread and unchanged.</p>
+            <p><b>Evidence to ask for.</b> Confirm the session’s actual end time and any valid renewal. A cookie’s expected lifetime alone cannot tell you when the server stopped allowing access. Check for a session lasting longer than policy allows.</p>
+          </details>
+          <details>
+            <summary><strong>Invalid session state</strong> · Does the server reject an invalid session?</summary>
+            <p>You need a session that is still present but no longer valid. Your team can provide one, or you can <a href="#saved">break the saved token</a> yourself and undo it later. Compare opening the report normally with the same action in that state.</p>
+            <p><b>Evidence to ask for.</b> Confirm the invalid state applied to this action and whether the server withheld the data before recovery. If only the screen blocked access, the service may be relying on the browser to enforce the rule.</p>
+          </details>
+          <details>
+            <summary><strong>Missing storage entry</strong> · How does the app handle a saved entry disappearing?</summary>
+            <p>Choose <strong>Open Storage</strong> and follow the <a href="#storage">missing-entry test</a> in a disposable profile. Confirming removal deletes one real test entry. Try opening the report again.</p>
+            <p><b>Evidence to ask for.</b> A missing entry means there is no item under that name in the selected store. A server session may still be valid. Confirm the session state and the server’s decision before drawing conclusions about browser-only access checks.</p>
+          </details>
+        </div>
+        <h3 id="evidence">How do I read the result?</h3>
+        <dl class="reference">
+          <dt>What the app showed</dt>
+          <dd>Choose <strong>Observed app behavior</strong> for each service, such as a sign-in prompt. Compare it with the expectation you set earlier. A page may still show an old copy of a report.</dd>
+          <dt>What the browser saw</dt>
+          <dd>Under <strong>Browser observations</strong>, compare <strong>Before</strong> and <strong>After</strong>. You can see counts of new requests (fetch or XHR) and up to ten response codes per service. A 200 may be a sign-in page. A 401 or 403 can signal a refusal. None of these codes tells you which data was returned.</dd>
+          <dt>What the app sent</dt>
+          <dd>If <a href="#latest">Latest token per API</a> is on, <strong>Token evidence</strong> tells you whether the API was sent the same token or a new one after the change. A new token suggests that the app renewed the session. It never shows the token itself.</dd>
+          <dt>What the server allowed</dt>
+          <dd>Ask for an approved source such as your team’s QA server report for the <strong>same action, service, role and time</strong>. Confirm the session state, whether the server released protected data and whether a valid session had already been restored.</dd>
+        </dl>
+        <details>
+          <summary>What if the browser result is missing or inconclusive?</summary>
+          <p>For <strong>No new requests visible</strong>, check that you chose the right API. The page may have reused saved data. Try <strong>Retry baseline</strong> if offered. For <strong>Check unavailable</strong>, choose <strong>Back to tokens → Refresh APIs</strong> and check the target. Reopen the extension if the original page disconnected.</p>
+          <p><strong>Inconclusive</strong> means the browser could not provide a reliable comparison. Several background requests, missing status codes or a group of possible services can make it unclear which result belongs to your action. Leave the conclusion open.</p>
+        </details>
+        <p><strong>Record server evidence (optional)</strong> is a manual assessment. Use it only when the server should withhold data. For <strong>Access denied</strong>, confirm the restricted role and whether the server actually withheld or released the data. For session checks, review the action before any valid recovery. Under <strong>Independent QA evidence</strong>, choose what your evidence supports. For two APIs, record each decision separately.</p>
+        <h3 id="verdicts">PASS, FAIL or INCONCLUSIVE?</h3>
+        <dl class="reference">
+          <dt>PASS</dt><dd>The screen matched your expectation <strong>and</strong> your evidence shows that the server protected the data.</dd>
+          <dt>FAIL</dt><dd>The screen differed from the expectation, or your evidence shows that the server released protected data.</dd>
+          <dt>INCONCLUSIVE</dt><dd>Something is missing, most often the server evidence. This is an honest result. Write down what you still need and who can confirm it.</dd>
+        </dl>
+        <p><strong>Result of this check</strong> shows App behavior and Server protection on separate lines, then Overall. <strong>Copy result summary</strong> gives you text for a ticket, without the site address, API names or tokens.</p>
+        <div class="self-check" id="self-check">
+          <span class="kicker">Self-check · Fictional QA runs</span>
+          <h3>Same sign-in screen. Did the server send the report?</h3>
+          <p>In all four runs the session was invalid at the start. The server should withhold the report until access is restored. The app showed a sign-in screen. Decide what you can report, then open each answer.</p>
+          <details>
+            <summary>A · You have only a sign-in screen and a 200 response.</summary>
+            <p><b>No evidence or unclear.</b> Keep the server outcome <strong>Pending</strong>. You don’t know whether the response included the report.</p>
+          </details>
+          <details>
+            <summary>B · The QA server report confirms it withheld the report until sign-in.</summary>
+            <p><b>Data withheld before recovery.</b> The server protected this report during the check. That conclusion applies to this action only.</p>
+          </details>
+          <details>
+            <summary>C · The QA server report confirms it sent the report before sign-in or renewal.</summary>
+            <p><b>Data released before recovery.</b> The screen looked right, but the result differs from the required denial. Flag the discrepancy to your QA team without sharing protected data.</p>
+          </details>
+          <details>
+            <summary>D · The only server record is from after a valid renewal.</summary>
+            <p><b>Evidence only after recovery.</b> Access after renewal may be correct. Keep the earlier decision <strong>Pending</strong> until you have evidence for that time.</p>
+          </details>
+        </div>
+        <details>
+          <summary>What might these risks be called?</summary>
+          <p>These names help your team discuss possibilities. The extension cannot diagnose a weakness.</p>
+          <p><b>Client-side enforcement (CWE-602).</b> A browser hides a report while the service relies on the browser to protect it. The server also needs to enforce access.</p>
+          <p><b>Missing authorization (CWE-862).</b> A service omits the check that a signed-in user is allowed to perform a particular action.</p>
+          <p><b>Insufficient session expiration.</b> A session stays active longer than the agreed rule permits. OWASP’s session management guidance covers this risk. Check for legitimate renewal before raising it.</p>
+        </details>
+        <h3>What does the extension change?</h3>
+        <p><b>QA site checks</b> observe the browser while you use the real site. Your actions have their usual effect. The check reads no tokens by itself and changes no requests. The result comes from what you record, so it’s only as good as your evidence. <a href="#latest">Latest token per API</a> reads tokens only after you enable it. <a href="#tab">Test this tab</a> works with QA tokens you supply.</p>
+        <p><b>Storage → Remove entry</b> deletes a named entry on the real QA site after confirmation. <a href="#sample">Sample tutorials</a>, the online demo, Simulator and Inject leave the QA site alone.</p>
+      </section>
+      <section id="saved">
+        <span class="kicker">Chrome extension only · Can change the QA site</span>
+        <h2>What happens when the saved token is wrong?</h2>
+        <p><b>Why.</b> An app may trust whatever token it finds in the browser. A server has to check it. This test shows you both reactions.</p>
+        <p><b>What.</b> The extension finds tokens your QA site keeps in local storage, session storage and cookies. You can read one, replace it, break it or remove it, then undo the change.</p>
+        <ol class="steps">
+          <li><b>Find the tokens.</b> Sign in with a test account. In a <strong>Separate window</strong> choose <strong>Storage</strong>. Under <strong>Tokens saved by this site</strong> choose <strong>Find tokens</strong>. This changes nothing. <strong>Sent to Reports API</strong> means the app is using that saved token.</li>
+          <li><b>Add cookies if you need them.</b> Choose <strong>Include cookies</strong>. Chrome asks for your permission. This includes cookies that page scripts can’t read.</li>
+          <li><b>Pick a new value.</b> Open an entry and choose <strong>Replace or remove</strong>. Paste a token from another test account, reuse the latest token sent to an API, choose <strong>The same token with a broken signature</strong>, or remove it.</li>
+          <li><b>Review it.</b> Choose <strong>Review change</strong>. Check the site, the entry and the difference. Nothing has changed yet. Confirm or cancel.</li>
+          <li><b>Watch the app.</b> Choose <strong>Reload the QA page</strong> and repeat your action. A server should refuse a broken token. If it still sends protected data, ask your team to check it.</li>
+          <li><b>Put it back.</b> Choose <strong>Undo</strong>, then <strong>Finish</strong>.</li>
+        </ol>
+        <aside><b>These changes are real.</b> Use a test account and a separate Chrome profile. Undo works until the app changes the same entry, you choose <strong>Finish</strong> or close the tab, or an hour passes without opening the extension. After that, sign out and in again.</aside>
+        <details>
+          <summary>My token isn’t listed</summary>
+          <p>The app may keep it only in the page’s memory or in IndexedDB. The extension can’t read those. For an entry with an unusual name, use <strong>Open or add an entry by name</strong>. You can also use it to add a token that isn’t there yet.</p>
+        </details>
+      </section>
+      <section id="storage">
+        <span class="kicker">Chrome extension only · Changes the QA site</span>
+        <h2>What if the app loses a session entry?</h2>
+        <p>Suppose opening a protected report should ask you to sign in again when a test session entry is missing. Ask your team for the exact key name, where the app stores it and how to reset the test.</p>
+        <aside><b>This check really deletes an entry.</b> Use a throwaway Chrome profile on an authorized QA site. Closing the extension clears its temporary data but cannot undo the deletion. If you want an undo, use <a href="#saved">Tokens saved by this site</a> instead. The <a href="#cookies">cookie comparison</a> uses Demo data.</aside>
+        <ol class="steps">
+          <li>Open the report in the QA app to confirm it works. Open the extension in a <strong>Separate window</strong> and choose <strong>Storage → Test a missing entry</strong>.</li>
+          <li>Choose <strong>Local storage</strong> for an entry shared across tabs on this site or <strong>Session storage</strong> for this tab. Enter the key name only. Never paste the value.</li>
+          <li>For this example, set <strong>Expected result</strong> to <strong>Asked to sign in</strong>. Choose <strong>Preview</strong>. Check the site, storage type and key. Only confirm <strong>Remove entry</strong> within 30 seconds if all three match your plan. Preview checks the name only. If the value may have changed, cancel.</li>
+          <li>Try opening the report again. Choose the <strong>Observed result</strong> and click <strong>Record result</strong>. If the app redirects after removal, the separate window keeps your result choices and disconnects from the page. Write down what happened before leaving this view. Follow your team’s reset steps after the test.</li>
+        </ol>
+        <p><strong>Entry removed</strong> confirms the change. <strong>Record result</strong> describes the app’s reaction. If the server should have withheld the report, use <a href="#evidence">independent QA evidence</a> for that separate decision. Removing a browser entry alone cannot establish that the session became invalid.</p>
+      </section>
+      <section id="tab">
+        <span class="kicker">Chrome extension only · Your QA tokens</span>
+        <h2>Which token belongs to Reports?</h2>
+        <p>Use this when someone hands you a token, for example for another test account. To see the token the app sends, use <a href="#latest">Latest token per API</a> instead.</p>
+        <p>Your team gives you different QA tokens for Web and Reports. Save each with its API so you can check its permissions or copy the right one into an approved test tool. Use only tokens issued for testing.</p>
+        <ol class="steps">
+          <li>Open a report on your QA page. Click the flask, wait for the scan and choose <strong>Separate window → Open window</strong> before entering tokens. This keeps your work open while you switch tabs.</li>
+          <li>Choose <strong>Tokens → Test this tab</strong>. Select the Reports API and enter its <strong>Test token</strong>. Leave <strong>After saving</strong> on <strong>Don’t copy</strong> for now. Choose <strong>Save token</strong>.</li>
+          <li>Check the API name and the time under <strong>Last supplied by you</strong>. For a JSON Web Token (JWT), open <strong>JWT claims</strong> to check permissions and expiry. You can <a href="#full-jwt">read more fields</a> or <a href="#copy">copy the token</a> while it’s masked.</li>
+          <li>Repeat for Web. When your team issues a new Reports token, select Reports, choose <strong>Replace token</strong>, enter the value and choose <strong>Save token</strong>. Web keeps its token. Choose <strong>Stop testing</strong> when you finish.</li>
+        </ol>
+        <aside><b>What does “Last supplied by you” mean?</b> You see the last token you saved for this API. Signing in again won’t update it. Saving one here never adds it to the app’s requests.</aside>
+        <details>
+          <summary>After saving · Copy each new token to the clipboard</summary>
+          <p>Choose <strong>Copy token</strong> if your test tool adds the Bearer prefix, or <strong>Copy with Bearer</strong> if it expects the full value. Leave <strong>Don’t copy</strong> selected to keep the clipboard unchanged.</p>
+          <p>This window remembers your choice for that API only after a successful save. If you chose to copy, keep that API selected and wait for confirmation before pasting. A blocked clipboard may still contain an older value.</p>
+          <p>Choose <strong>Turn off copying on save</strong> on the saved token to stop copying for that API without replacing it. Clipboard history can keep earlier copies after you close the window.</p>
+        </details>
+        <details>
+          <summary>Recent test tokens · Check an earlier value without replacing the current one</summary>
+          <p>Turn on <strong>Keep my last 10 test tokens</strong> before saving. It’s off by default. Only future saves in <strong>Test this tab</strong> count. The list stays in this window’s memory, newest first, up to ten across all APIs.</p>
+          <p>Open <strong>Recent test tokens</strong> and choose a <strong>Recent token</strong> by API and time. With several APIs you can filter the list. Each entry says whether it was the first save, a changed value or the same value saved again. If a download stopped working after sign-in, choose <strong>Compare with latest save</strong>. You can copy an earlier token without replacing the current one, or choose <strong>Remove from list</strong>.</p>
+          <p>Choose <strong>Clear recent tokens</strong> to empty the list and turn the option off. This keeps your current assignments. The list and copy preferences reset when the test ends, the tab disconnects or this window closes. <strong>Clear session</strong> and <strong>Clear history</strong> also reset both.</p>
+        </details>
       </section>
       <section id="site">
         <span class="kicker">Chrome extension only</span>
@@ -85,7 +298,7 @@
           <li><b>Keep the list open.</b> Choose <strong>Separate window ↗ → Open window</strong>. Look for <strong>Linked to original tab</strong>. This window checks the page again. Add any manual samples here, since tokens, custom names and history stay in the window where you added them.</li>
           <li><b>Try the download</b> on the original page. Choose <strong>Refresh APIs</strong> in the separate window. A higher Reports count means the tool saw more requests to that service. It cannot tell you whether the download succeeded.</li>
         </ol>
-        <aside><b>What does Unassigned mean?</b> You haven’t linked a test sample to that API. The user may still be signed in. Request counts alone cannot identify the token the app used. You can <a href="#inspect">inspect a sample</a> even when API detection is unavailable.</aside>
+        <aside><b>What does Unassigned mean?</b> You haven’t linked a test sample to that API. The user may still be signed in. Request counts alone cannot identify the token the app used. <a href="#latest">Latest token per API</a> can. You can <a href="#inspect">inspect a sample</a> even when API detection is unavailable.</aside>
         <details>
           <summary>How do I read the API list?</summary>
           <dl class="reference">
@@ -107,9 +320,18 @@
       <section id="inspect">
         <span class="kicker">Chrome extension only</span>
         <h2>Does a test token include the right permission?</h2>
-        <p>Suppose a viewer can open reports but cannot download them. Choose <strong>Tokens → Inspect token</strong>. Paste one synthetic test token, with or without a single <code>Bearer</code> prefix, and choose <strong>Inspect</strong>. You can also choose <strong>Try example JWT</strong>. No API assignment is needed.</p>
+        <p>Suppose a viewer can open reports but cannot download them. Choose <strong>Tokens → Inspect token</strong>. Paste one team-approved QA token, with or without a single <code>Bearer</code> prefix, and choose <strong>Inspect</strong>. To practice with a built-in sample, choose <strong>Try example JWT</strong>. No API assignment is needed.</p>
         <p>Under <strong>Permissions &amp; metadata</strong>, compare <code>reports.read</code> with <code>reports:download</code>. Reading a report and downloading it can require different permissions. If a permission is missing, record which field you checked and verify the expected role with your team.</p>
         <p><strong>Unverified</strong> means the lab reads the fields locally. It cannot check the signature or confirm access. An opaque token has no readable fields here. The lab cannot decrypt an encrypted token.</p>
+        <h3 id="full-jwt">What if a field is missing from the summary?</h3>
+        <p>For a JWT you supplied, open <strong>JWT claims</strong> in Test this tab or <strong>Permissions &amp; metadata</strong> in the inspector. <b>Check who can see your screen first.</b> The full fields may contain personal data.</p>
+        <p>Choose <strong>Show full JWT</strong> to read the decoded <strong>JWT header</strong> and <strong>JWT payload</strong>. Look in the payload for a field your team uses, such as a project role. The extension decodes it locally without verifying the signature.</p>
+        <p>Choose <strong>Hide full JWT</strong> when done. The fields hide after 30 seconds or sooner if you switch windows, close the section or leave the view. Built-in samples and the online demo omit this option.</p>
+        <h3 id="explain">What does each claim mean?</h3>
+        <p>Open <strong>Search and explain all claims</strong> to see every field with a short explanation. Search for a word such as <code>role</code> or filter by group. Personal values stay hidden. If a date is missing, expired or invalid, a note appears next to the countdown without opening anything.</p>
+        <h3 id="compare">What changed between two tokens?</h3>
+        <p>A user could export reports yesterday and can’t today. Choose <strong>Tokens → Inspect token → Compare two JWTs</strong>. Paste one token from before the change and one from after, then choose <strong>Compare tokens</strong>. You see added and removed permissions, roles and audiences, and how far each date moved. Both fields are cleared as soon as the result appears.</p>
+        <p>A removed permission gives you a lead. Only the server decides what a token may do.</p>
         <h3 id="copy">Which copy button should I use?</h3>
         <p>Bearer is the word some tools put before a token. Check the destination field first. Either copy button works while the sample is masked.</p>
         <dl class="reference">
@@ -119,6 +341,18 @@
           <dd>Use this when you need the full value. The field receives <code>Bearer TEST_A</code>.</dd>
         </dl>
         <p>If copying fails, the clipboard may still hold an older value. Wait for a successful copy before pasting. <strong>Reveal</strong> shows the sample for ten seconds. Switching windows hides it. Leaving the inspector clears its sample.</p>
+      </section>
+      <section id="sample">
+        <span class="kicker">Quick start · 2 minutes</span>
+        <h2>Did the sample token expire?</h2>
+        <p>Choose the <strong>Try</strong> button in the <a href="#start">guide introduction</a> for this exercise. A new tab opens with a built-in token. No sign-in needed.</p>
+        <p>An app sends a token with a request so a service can check access. A JSON Web Token (JWT) can list facts called <strong>claims</strong>, such as a role or an expiry time.</p>
+        <ol class="steps">
+          <li><b>Check the permission.</b> Find <code>reports:download</code> in <strong>Permissions &amp; metadata</strong>. The sample lists it. Only the server can confirm whether the download is allowed.</li>
+          <li><b>Check the dates.</b> Expand <strong>Issued, usable and expiry times</strong>. This token lasts 30 minutes. It was issued 10 minutes before you opened it, so it starts with 20 minutes left.</li>
+          <li><b>Skip the wait.</b> Choose <strong>Simulate expiry</strong>. Click <strong>exp − 1s</strong> for one second before expiry, then <strong>At exp</strong> for the exact expiry time. The test clock moves from 29 min 59 s to 30 min. The sample is now expired on that clock.</li>
+        </ol>
+        <aside><b>What can you report?</b> The sample declares the permission and reaches its time limit at 30 minutes. To explain a failed download, check the timing and response on your QA site. The simulator makes no request.</aside>
       </section>
       <section id="apis">
         <span class="kicker">Sample exercise · 2 minutes</span>
@@ -155,11 +389,11 @@
           <dl class="reference">
             <dt>Issued at (iat)</dt><dd>When the issuer created the token. This usually sets the starting point, called T0, for a copied clock. Check <strong>Test start</strong> to see which time was used.</dd>
             <dt>Usable from (nbf)</dt><dd>The earliest time the token may be used. The letters mean “not before”.</dd>
-            <dt>Expires at (exp)</dt><dd>The first instant the token has expired. If this field is missing, the lab cannot tell when it expires.</dd>
+            <dt>Expires at (exp)</dt><dd>The first instant the token has expired. If this field is missing, you see <strong>No expiry time</strong>, because the lab cannot tell when the token stops working.</dd>
             <dt>Time to live (TTL)</dt><dd>The lifetime from issue to expiry. The countdown shows how much time is left now.</dd>
           </dl>
         </details>
-        <p><strong>Extension only.</strong> In <strong>Settings</strong> set <strong>Expected TTL</strong> to your requirement. If you expect 30 minutes and the sample declares 45, report the 15-minute difference. You can also set an expiry warning and choose a theme here.</p>
+        <p><strong>Extension only.</strong> In <strong>Settings</strong> set <strong>Expected TTL</strong> to your requirement. If you expect 30 minutes and the sample declares 45, report the 15-minute difference. You can also choose a theme and set two warnings. <strong>Expiry warning</strong> is the early one and <strong>Final warning</strong> starts at one minute. Each token warns once per threshold.</p>
       </section>
       <section id="http">
         <span class="kicker">Simulator · Sample exercise</span>
@@ -173,18 +407,6 @@
         </dl>
         <aside><b>Can a timeout match the expected result?</b> Yes. When a timeout is the expected outcome, the example matches even though the renewal failed. A simulated result tells you what happened in this exercise. Test the actual app separately.</aside>
       </section>
-      <section id="storage">
-        <span class="kicker">Chrome extension only · Changes the QA site</span>
-        <h2>What if the app loses a session entry?</h2>
-        <p>Suppose opening a protected report should ask you to sign in again when a test session entry is missing. Ask your team for the exact key name, where the app stores it and how to reset the test.</p>
-        <aside><b>This check really deletes an entry.</b> Use a throwaway Chrome profile on an authorized QA site. Closing the extension clears its temporary data but cannot undo the deletion. Cookie checks use <a href="#cookies">Demo samples</a> only.</aside>
-        <ol class="steps">
-          <li>Open the report in the QA app to confirm it works. Open the extension in a <strong>Separate window</strong> and choose <strong>Storage → Test a missing entry</strong>.</li>
-          <li>Choose <strong>Local storage</strong> for an entry shared across tabs on this site or <strong>Session storage</strong> for this tab. Enter the key name only. Never paste the value.</li>
-          <li>Set <strong>Expected result</strong> to <strong>Asked to sign in</strong>. Choose <strong>Preview</strong>. Check the site, storage type and key. Only confirm <strong>Remove entry</strong> if all three match your plan.</li>
-          <li>Try opening the report again. Choose the <strong>Observed result</strong> and click <strong>Record result</strong>. If the app redirects after removal, the separate window keeps your result choices and disconnects from the page. Write down what happened before leaving this view. The app might recover the session or show an error instead of asking you to sign in.</li>
-        </ol>
-      </section>
       <section id="cookies">
         <span class="kicker">Sample exercise</span>
         <h2>Could a cookie expire before the token?</h2>
@@ -194,15 +416,17 @@
       </section>
       <section id="results">
         <h2>What should I put in a bug report?</h2>
-        <p>Open <strong>History</strong> to review the order of your checks. Write down what you expected, what happened and whether you used a simulation or a QA site. Leave out token values and personal details.</p>
-        <aside><b>Example note</b><br>“I simulated a refresh timeout after a 401. I expected one retry. The simulation ended without a retry. I still need to check the app.”</aside>
+        <p>For a QA site check, record the role, action, expected rule, time, screen result, browser observations and any independent server evidence. Leave out token values, report contents and personal details.</p>
+        <aside><b>Example QA note</b><br>“The viewer opened Reports after the agreed session deadline. We expected a sign-in prompt and no report data. The app showed sign-in. The browser showed a 200 response. Server outcome pending until QA confirms what was returned before renewal.”</aside>
+        <p>For simulations, use <strong>History</strong> to review the order of your checks.</p>
+        <aside><b>Example simulation note</b><br>“I simulated a refresh timeout after a 401. I expected one retry. The simulation ended without a retry. I still need to check the app.”</aside>
         <p><strong>Extension only.</strong> To share the latest simulation, open <strong>Export</strong>. Preview the JSON report or AI prompt and review it before copying. Editing the test or waiting 60 seconds requires a new preview. The extension sends nothing to an AI service.</p>
-        <p><strong>Clear history</strong> removes the event log. In Labs it also removes comparison snapshots, test selections and the option to restore the last Demo change. <strong>Clear session</strong> also removes samples and assignments.</p>
+        <p><strong>Clear history</strong> removes the event log. In the extension it also clears recent test tokens and resets copy preferences. It removes comparison snapshots, test selections and the option to restore the last Demo change. <strong>Clear session</strong> also removes samples and assignments.</p>
       </section>
       <section id="labs">
-        <span class="kicker">Labs extension only</span>
-        <h2>Experimental tools</h2>
-        <p>Look for <strong>Experimental</strong> in the extension footer. The Labs build includes three extra tools.</p>
+        <span class="kicker">Chrome extension only</span>
+        <h2>Compare, Inject and Generate tests</h2>
+        <p>These three tools are experimental. Find them next to <strong>Export</strong> in the extension. None of them changes your QA site.</p>
         <dl class="reference">
           <dt>Compare</dt>
           <dd>Capture the assignments before and after splitting a session. Check that only Management changed.</dd>
@@ -210,6 +434,23 @@
           <dd>In Demo, remove a sample cookie with <strong>Preview → Confirm</strong>. Use <strong>Restore</strong> to undo it while the state still matches. This changes only the sample.</dd>
           <dt>Generate tests</dt>
           <dd>Select cases, review the expected outcomes and confirm edits. Preview JSON, Markdown, a prompt or a Playwright draft. Adapt the draft to your project before running it.</dd>
+        </dl>
+      </section>
+      <section id="status">
+        <h2>What can this version do?</h2>
+        <p>Check this list before you plan a test. A workaround never counts as a finished feature here.</p>
+        <dl class="reference">
+          <dt>Available</dt>
+          <dd>The latest Bearer token per API on a tab you enable. The last ten token changes. JWT claims with search and plain explanations. Comparing two JWTs. Expiry countdown with two warnings. API detection. A window that stays linked to your QA tab.</dd>
+          <dd>Tokens saved in local storage, session storage and cookies: find, replace, break, remove and undo. A copy shortcut, automatic copy for one API that you turn on, and cURL.</dd>
+          <dt>Partly available</dt>
+          <dd><strong>Get a new token</strong> reloads the page and reports the result. It can’t sign in for you or make the app renew.</dd>
+          <dt>Missing</dt>
+          <dd>Tokens in IndexedDB, in the page’s own memory, in partitioned cookies, in WebSocket messages or added by the site’s service worker.</dd>
+          <dt>Tutorial only</dt>
+          <dd>Demo sessions, Demo cookies, the Simulator, and Inject use sample data. Their results say nothing about your QA site.</dd>
+          <dt>Needs your QA team</dt>
+          <dd>A restricted role, a short session lifetime and proof of what the server allowed. The extension can’t create or confirm any of these.</dd>
         </dl>
       </section>
       <section id="help">
@@ -220,16 +461,16 @@
         </details>
         <details>
           <summary>Why are some permissions missing?</summary>
-          <p>Applications use different field names. The viewer shows selected fields and limits long or sensitive entries. A missing permission here leaves actual access unknown.</p>
+          <p>Applications use different field names. The summary shows selected fields and limits long or sensitive entries. For a JWT you supplied, you can <a href="#full-jwt">check the full payload</a>. A missing permission here leaves actual access unknown.</p>
         </details>
         <details>
           <summary>How can I keep a session open?</summary>
-          <p>Use a <a href="#site">separate window</a> before you assign samples. Closing the toolbar popup clears its temporary session. Switching tabs leaves the separate window connected to the original page. Reloading or closing that page ends the linked session.</p>
-          <p>If detection is paused, choose <strong>Resume</strong> first. When detection is off or unavailable, the window opens in <strong>Manual workspace</strong>. To reconnect, open a new window from the toolbar on the page you want to test.</p>
+          <p>Use a <a href="#site">separate window</a> before you assign samples. Closing the toolbar popup clears its temporary session. Switching tabs leaves the separate window connected to the original page. If that page reloads, the window clears the tokens you pasted and offers <strong>Reconnect</strong> for the same site. It never switches to another tab by itself.</p>
+          <p>If detection is paused, choose <strong>Resume</strong> first. When detection is off or unavailable, the window opens in <strong>Manual workspace</strong>. To work with a different page, open a new window from the toolbar there.</p>
         </details>
         <details>
           <summary>Where is the guide after installation?</summary>
-          <p>In Chrome’s Extensions menu, pin Auth Token Lab. Open the flask icon and choose <strong>Guide</strong> to return here. Opening the guide may close the popup and end its session. For a reminder while you work, use <strong>?</strong> inside the popup.</p>
+          <p>In Chrome’s Extensions menu, pin <strong>Auth Token Lab</strong>. Look for a dark flask with a keyhole on a mint-to-blue hexagon. Click it and choose <strong>Guide</strong> to return here. Opening the guide may close the popup and end its session. For a reminder while you work, use <strong>?</strong> inside the popup.</p>
         </details>
       </section>
       <footer><span>Auth Token Lab · Offline guide</span><a href="#start">Back to top ↑</a></footer>

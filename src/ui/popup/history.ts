@@ -37,6 +37,12 @@ const activities = new Map<string, string>([
   ["Timeout", "Read timed out"],
   ["Read failed", "Read error"],
   ["Context lost", "Document changed"],
+  ["CAPTURE_ON", "Start reading API tokens"],
+  ["CAPTURE_OFF", "Stop reading API tokens"],
+  ["CAPTURE_PAUSED", "Pause reading API tokens"],
+  ["CAPTURE_RESUMED", "Resume reading API tokens"],
+  ["AUTO_COPY_ON", "Turn on automatic copy"],
+  ["AUTO_COPY_OFF", "Turn off automatic copy"],
 ]);
 
 function eventLine(event: HistoryEvent) {

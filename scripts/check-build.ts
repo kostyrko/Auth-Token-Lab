@@ -3,8 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import sourceManifest from "../public/manifest.json" with { type: "json" };
 import { validatePackage } from "./validate-package.ts";
 
-const labs = process.argv.includes("--labs");
-const directory = labs ? "dist-labs" : "dist";
+const directory = "dist";
 const manifest = JSON.parse(readFileSync(`${directory}/manifest.json`, "utf8"));
 assert.deepEqual(manifest, sourceManifest, "The build changed the extension manifest");
 validatePackage(directory, manifest);
@@ -15,11 +14,10 @@ const script = readdirSync(assets)
   .join("\n");
 for (const label of [
   "Capture Before",
-  "· Experimental",
   "Remove qa_session",
   "Review selection",
   "Playwright TypeScript",
 ]) {
-  assert.equal(script.includes(label), labs, "Unexpected experimental feature set");
+  assert(script.includes(label), `Missing tool: ${label}`);
 }
 console.log("Verified the packaged manifest, popup, guide, install worker and icons.");

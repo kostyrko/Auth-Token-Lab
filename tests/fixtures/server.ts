@@ -4,7 +4,12 @@ import { createServer, type Server, type ServerResponse } from "node:http";
 import { transformWithOxc } from "vite";
 import { type Entry, type Origins, scenarios, type Variant } from "./scenarios.ts";
 
-const template = readFileSync(new URL("./page.html", import.meta.url), "utf8");
+// Inline the toolbar artwork so the fixture’s request counts stay unchanged.
+const icon = readFileSync(new URL("../../public/icons/lab-32.png", import.meta.url), "base64");
+const template = readFileSync(new URL("./page.html", import.meta.url), "utf8").replace(
+  "{{labIcon}}",
+  icon,
+);
 const source = readFileSync(new URL("./client.ts", import.meta.url), "utf8");
 const variants = Object.keys(scenarios) as Variant[];
 

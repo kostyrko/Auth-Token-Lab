@@ -1,0 +1,112 @@
+.plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.detection-help .plain-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding-left: 16px;
+  list-style: disc;
+}
+
+.latest-tokens h2:focus {
+  outline: none;
+}
+
+.latest-api {
+  display: grid;
+  gap: 3px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+.latest-api .token-selector {
+  text-align: left;
+  padding: 5px 8px;
+}
+
+.latest-api .token-selector[aria-expanded="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.latest-detail {
+  margin-top: 6px;
+  padding: 10px;
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+.latest-detail .token-value {
+  background: var(--paper);
+}
+
+.latest-hosts,
+.auto-copy {
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.token-changes li {
+  gap: 4px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.token-changes button {
+  padding: 5px 8px;
+}
+
+.countdown {
+  font-variant-numeric: tabular-nums;
+}
+
+.token-clock .countdown {
+  font-size: 1.15rem;
+}
+
+.claims-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 4px;
+}
+
+.claims-tools input {
+  flex: 1 1 150px;
+}
+
+.claims-explorer,
+.token-compare {
+  margin-top: 6px;
+}
+
+.claims-found,
+.diff-list,
+.time-issues {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.claims-found li,
+.diff-list li {
+  display: grid;
+  gap: 3px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.time-issues {
+  display: grid;
+  gap: 4px;
+}
+
+.section-title {
+  margin-top: 6px;
+}

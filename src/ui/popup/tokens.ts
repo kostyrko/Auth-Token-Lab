@@ -1,5 +1,5 @@
 import { TestSessions } from "../../application/test-sessions";
-import { TokenAlerts } from "../../domain/token-alerts";
+import { ExpiryAlerts, remainingText } from "../../domain/token-alerts";
 import { inspectTime } from "../../domain/token-summary";
 import { tokenActions } from "./token-actions";
 import { appendClaims, description } from "./token-claims";
@@ -23,7 +23,7 @@ export function createTokens(): TokenPanel {
   let closeActions: (() => void) | undefined;
   let selectedToken: string | null = null;
   const clocks = new Map<string, ReturnType<typeof tokenClock>>();
-  const alerts = new TokenAlerts();
+  const alerts = new ExpiryAlerts();
   let context: UI | undefined;
 
   function tick() {
@@ -33,11 +33,20 @@ export function createTokens(): TokenPanel {
     alerts.prune(records.map((item) => item.id));
     for (const record of records) {
       const result = inspectTime(sessions.describe(record.id), now);
-      const alert = alerts.update(record.id, result.remaining, context.alertLead);
+      const alert = alerts.update(
+        record.id,
+        result.remaining,
+        context.alertLead,
+        context.finalLead,
+      );
       clocks.get(record.id)?.(result, alert.warning);
       if (alert.crossed && context.room(1)) {
         context.audit("EXPIRING", record.source);
-        context.notify(`Session ${record.id} is expiring soon`);
+        context.notify(
+          alert.crossed === "final"
+            ? `Session ${record.id} expires in ${remainingText(result.remaining).replace(" left", "")}`
+            : `Session ${record.id} is expiring soon`,
+        );
       }
     }
   }

@@ -1,6 +1,15 @@
 <section id="changelog">
   <h2>Changelog</h2>
   <dl class="reference">
+    <dt>0.7.0</dt>
+    <dd>Auth Token Lab has a new icon. Look for the flask with a keyhole on a mint-to-blue hexagon in Chrome’s toolbar, the guide and the demo.</dd>
+    <dd>See the latest token each API was sent, without pasting anything. Enable it for one QA tab, then copy the token or read its claims. Compare the last ten token changes. Search and explain JWT claims, compare two JWTs and set a final expiry warning. QA site checks now explain how to judge PASS, FAIL and INCONCLUSIVE, and include a new check for inconsistent authorization. A separate window can reconnect after the page reloads. In Storage, find the tokens your QA site keeps in local storage, session storage and cookies. Replace, break or remove one, then undo it. Copy the latest token with a keyboard shortcut, turn on automatic copy of new tokens for one API, copy a request as cURL and check whether the app gets a new token.</dd>
+    <dd>There is now one download. It includes Compare, Inject and Generate tests, which used to need the separate Labs build.</dd>
+    <dd>This version needs Chrome 109 or later and three more permissions. <code>storage</code> keeps tokens in memory only, <code>webRequest</code> is used only on a tab you enable, and <code>offscreen</code> lets the shortcut and automatic copy work. Chrome asks separately before the extension can read cookies, change your clipboard this way or read other API hosts.</dd>
+    <dt>0.6.0</dt>
+    <dd>Read the full JWT header and payload for a token you supply. In Test this tab, you can keep your ten most recent saves in this window and choose whether saving a token also copies it. Each API has its own copy setting. Both options start off.</dd>
+    <dt>0.5.0</dt>
+    <dd>Run QA site checks from the linked window. Compare new requests and visible HTTP codes for one or two services. Record the app’s behavior separately from the evidence that the server protected data. The guide now explains seven checks, their risks and how to verify each result.</dd>
     <dt>0.4.0</dt>
     <dd>Keep a QA tab’s API list open in a separate window, copy the last test token you supplied for each API and check how the app handles a missing storage entry. Follow the new scenario guide and read simulation results in plain language.</dd>
     <dt>0.3.0</dt>

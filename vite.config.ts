@@ -10,7 +10,7 @@ export default defineConfig(({ mode }) => {
     build: {
       // Pages shares the icons but must never copy the extension manifest or worker.
       copyPublicDir: !pages,
-      target: "chrome106",
+      target: "chrome109",
       assetsInlineLimit: 0,
       modulePreload: false,
       rolldownOptions: {

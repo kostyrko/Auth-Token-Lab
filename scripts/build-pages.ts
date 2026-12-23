@@ -20,7 +20,7 @@ function publicGuide() {
   }
   replace(
     "</head>",
-    `  <meta name="description" content="Check sample JWT permissions, expiry and shared sessions with Auth Token Lab. Try the interactive demo or download the Chrome extension.">
+    `  <meta name="description" content="See the token your app sends to each API while you test a QA site. Check expiry, renewal and permission changes with Auth Token Lab for Chrome.">
   <link rel="stylesheet" href="./pages.css">
 </head>`,
   );
@@ -46,7 +46,7 @@ function publicGuide() {
   replace("Try a sample token", "Try without installing");
   replace(
     "<!-- online-scope -->",
-    '<p><strong>In the online demo</strong> you can use built-in examples, the simulator, sample storage and history. <a href="#download">Install the extension</a> to check your own test samples, find APIs on a page, copy tokens or export simulations.</p>',
+    '<p><strong>In the online demo</strong> you can use built-in examples, the simulator, sample storage and history. <a href="#download">Install the extension</a> to run QA site checks on the page you select.</p>',
   );
   const downloads = read("site/downloads.html").replaceAll("{{version}}", version);
   replace('<section id="tab">', `${downloads}\n      <section id="tab">`);
@@ -62,15 +62,19 @@ function publicGuide() {
   return html;
 }
 
-// The extension privacy checks run before this script. Only the two archives contain
+// The extension privacy checks run before this script. Only the archive contains
 // extension code. Pages itself receives the independent sample-only demo.
-function zipExtension(folder: string, variant: string) {
-  const name = `auth-token-lab-${version}-${variant}.zip`;
+function zipExtension(folder: string) {
+  const name = `auth-token-lab-${version}.zip`;
   const archive = join(output, "downloads", name);
   const entries = [
     "manifest.json",
     "popup.html",
     "install.js",
+    "capture.js",
+    "site-tokens.js",
+    "copy.html",
+    "copy.js",
     "guide.html",
     "guide.css",
     ...Object.values(metadata.icons),
@@ -91,7 +95,7 @@ for (const path of ["guide.css", "icons/lab-32.png", "icons/lab-128.png"])
   copyFileSync(join("public", path), join(output, path));
 copyFileSync("site/pages.css", join(output, "pages.css"));
 writeFileSync(join(output, "index.html"), publicGuide());
-const packages = [zipExtension("dist", "mvp"), zipExtension("dist-labs", "labs")];
+const archive = zipExtension("dist");
 await captureScreens(join(output, "screens"));
 
 // Reject source maps, logs, copied extension files or other accidental publication.
@@ -105,7 +109,7 @@ const allowed = new Set([
   "screens/jwt.png",
   "screens/sessions.png",
   "screens/expiry.png",
-  ...packages,
+  archive,
 ]);
 const files = readdirSync(output, { recursive: true, withFileTypes: true });
 for (const file of files) {
@@ -117,4 +121,4 @@ for (const file of files) {
   );
 }
 assert.equal(allowed.size, 0, "Incomplete Pages output");
-console.log(`Built Auth Token Lab ${version} in _site/ with both verified packages.`);
+console.log(`Built Auth Token Lab ${version} in _site/ with the verified package.`);

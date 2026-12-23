@@ -24,6 +24,14 @@ export function utc(seconds: number | undefined) {
     .replace(/(?:\.000)?Z$/, " UTC");
 }
 
+/** The tester's own time zone, named so it is never mistaken for UTC. */
+export function localTime(seconds: number) {
+  return new Date(Math.round(seconds * 1000)).toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "long",
+  });
+}
+
 function duration(seconds: number | null) {
   if (seconds === null) return "Unknown";
   if (seconds > 0 && seconds % 60 === 0) return `${seconds / 60} min (${seconds} s)`;

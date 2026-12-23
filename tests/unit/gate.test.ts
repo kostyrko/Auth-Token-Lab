@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { createGate, type Target } from "../../src/platform/chrome/gate";
+import { createGate, relink, type Target } from "../../src/platform/chrome/gate";
 
 const a = { tabId: 5, windowId: 1, documentId: "doc-a" };
 afterEach(() => {
@@ -110,4 +110,45 @@ it("separates unavailable, denied and failed and never forwards exception text",
   executeScript.mockResolvedValue([{ frameId: 2 }]);
   expect(await createGate(vi.fn()).read(read)).toEqual({ ok: false, error: "Read failed" });
   expect(read).not.toHaveBeenCalled();
+});
+it("keeps the session on a route change and ends it on a new document", async () => {
+  type Update = (id: number, change: { status?: string; url?: string }) => void;
+  let update: Update | undefined;
+  const event = { addListener() {}, removeListener() {} };
+  vi.stubGlobal("chrome", {
+    tabs: {
+      onDetached: event,
+      onRemoved: event,
+      onReplaced: event,
+      onUpdated: { addListener: (listener: Update) => (update = listener), removeListener() {} },
+    },
+  });
+  const lost = vi.fn();
+  let current: Target = a;
+  const gate = createGate(lost, async () => current, a);
+  gate.watch();
+  await gate.read(async () => 1);
+  update?.(a.tabId, { status: "loading", url: "https://site.test/next" });
+  await new Promise((done) => setTimeout(done));
+  expect(lost).not.toHaveBeenCalled();
+  expect(gate.target()).toEqual(a);
+  current = { ...a, documentId: "doc-b" };
+  update?.(a.tabId, { status: "loading", url: "https://site.test/other" });
+  await new Promise((done) => setTimeout(done));
+  expect(lost).toHaveBeenCalledOnce();
+});
+it("reconnects only to the same tab while it shows the same site", async () => {
+  const get = vi.fn(async () => ({ id: 5, windowId: 3, url: "https://site.test/after" }));
+  const executeScript = vi.fn(async () => [{ frameId: 0, documentId: "doc-b", result: true }]);
+  vi.stubGlobal("chrome", { tabs: { get }, scripting: { executeScript } });
+  expect(await relink(a, "site.test")).toEqual({
+    tabId: 5,
+    windowId: 3,
+    documentId: "doc-b",
+    site: "site.test",
+  });
+  expect(await relink(a, "other.test")).toBeUndefined();
+  expect(executeScript).toHaveBeenCalledOnce();
+  get.mockRejectedValueOnce(new Error("Closed"));
+  expect(await relink(a, "site.test")).toBeUndefined();
 });

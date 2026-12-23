@@ -58,11 +58,86 @@ test("the public guide works under the project prefix without third-party resour
   await expect(page.locator("#download a[download]:visible")).toHaveCount(1);
   await expect(page.getByRole("link", { name: /Download for Chrome/ })).toHaveAttribute(
     "href",
-    /-mvp.zip$/,
+    `./downloads/auth-token-lab-${metadata.version}.zip`,
   );
   await page.getByRole("link", { name: "Common questions" }).click();
   await page.locator("#help summary").first().press("Enter");
   await expect(page.locator("#help details[open] p")).toBeVisible();
+});
+
+test("the guide separates QA site checks, server evidence and the real storage change", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 720 });
+  await page.goto("./");
+  await expect(page.getByRole("link", { name: "Set it up" })).toBeInViewport();
+  const checkLink = page.getByRole("link", { name: "Check a QA site" });
+  await expect(checkLink).toBeInViewport();
+  await checkLink.click();
+  const panel = page.locator("#security");
+  await expect(panel.locator("h2")).toBeInViewport();
+  await expect(panel.locator(".steps")).toContainText("Tokens → QA site checks");
+  await expect(panel.locator(".checks summary strong")).toHaveText([
+    "Session expiry",
+    "Shared sessions",
+    "Access denied",
+    "Inconsistent authorization",
+    "Session recovery",
+    "Cookie lifetime",
+    "Invalid session state",
+    "Missing storage entry",
+  ]);
+  const invalid = panel.locator("details").filter({ hasText: "Invalid session state" });
+  await invalid.locator("summary").press("Enter");
+  await expect(invalid.getByText(/still present but no longer valid/)).toBeVisible();
+  const missing = panel.locator("details").filter({ hasText: "Missing storage entry" });
+  await missing.locator("summary").click();
+  await missing.getByRole("link", { name: "missing-entry test" }).click();
+  await expect(page.locator("#storage h2")).toBeInViewport();
+  await expect(page.locator("#storage aside")).toContainText("cannot undo the deletion");
+  await page.getByRole("link", { name: "Browse all topics" }).click();
+  await page.getByRole("navigation").getByRole("link", { name: "Test your judgment" }).click();
+  const quiz = page.locator("#self-check");
+  await expect(quiz.locator("h3")).toBeInViewport();
+  const answers = [
+    "No evidence or unclear",
+    "Data withheld before recovery",
+    "Data released before recovery",
+    "Evidence only after recovery",
+  ];
+  for (const [index, answer] of answers.entries()) {
+    const run = quiz.locator("details").nth(index);
+    await expect(run.locator("p")).toBeHidden();
+    await run.locator("summary").press("Enter");
+    await expect(run.locator("p")).toBeVisible();
+    await expect(run.locator("p")).toContainText(answer);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("the guide distinguishes tester-supplied tokens from built-in samples", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto("./");
+  await page.getByRole("link", { name: "Save it for one API" }).click();
+  const section = page.locator("#tab");
+  await expect(section.locator("h2")).toBeInViewport();
+  await expect(section.locator(".steps")).toContainText("Tokens → Test this tab");
+  await expect(section.locator(".steps")).toContainText("Don’t copy");
+  await expect(section.locator("aside")).toContainText("last token you saved");
+  const copy = section.locator("details").filter({ hasText: "After saving" });
+  await copy.locator("summary").press("Enter");
+  await expect(copy.getByText(/after a successful save/)).toBeVisible();
+  await expect(copy.getByText("Turn off copying on save")).toBeVisible();
+  const recent = section.locator("details").filter({ hasText: "Recent test tokens" });
+  await recent.locator("summary").click();
+  await expect(recent.getByText("Keep my last 10 test tokens")).toBeVisible();
+  await expect(recent.getByText(/empty the list and turn the option off/)).toBeVisible();
+  await section.getByRole("link", { name: "read more fields" }).click();
+  await expect(page.locator("#full-jwt")).toBeInViewport();
+  await expect(page.locator("#inspect").getByText(/personal data/)).toBeInViewport();
+  await expect(page.locator("#inspect").getByText("Show full JWT")).toBeVisible();
+  await expect(page.locator("#inspect").getByText(/30 seconds/)).toContainText("Hide full JWT");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test("both tutorial links lead to the sample-only browser demo", async ({
@@ -81,6 +156,7 @@ test("both tutorial links lead to the sample-only browser demo", async ({
     await expect(tab).toHaveURL(new URL(`demo.html#${hash}`, baseURL).href);
     await expect(tab.locator("main")).toContainText(content);
     await expect(tab.locator('input[type="password"],textarea')).toHaveCount(0);
+    await expect(tab.getByRole("button", { name: "Show full JWT" })).toHaveCount(0);
     expect(await tab.evaluate(() => [window.opener === null, document.referrer])).toEqual([
       true,
       "",
@@ -91,29 +167,23 @@ test("both tutorial links lead to the sample-only browser demo", async ({
   }
 });
 
-for (const [variant, folder] of [
-  ["mvp", "dist"],
-  ["labs", "dist-labs"],
-] as const) {
-  test(`${variant} download contains the verified extension at the ZIP root`, async ({ page }) => {
-    await page.goto("./#download");
-    const filename = `auth-token-lab-${metadata.version}-${variant}.zip`;
-    if (variant === "labs")
-      await page.locator("#download summary").filter({ hasText: "Experimental tools" }).click();
-    const downloading = page.waitForEvent("download");
-    await page.locator(`a[download][href="./downloads/${filename}"]`).click();
-    const download = await downloading;
-    expect(download.suggestedFilename()).toBe(filename);
-    const path = await download.path();
-    const entries = execFileSync("unzip", ["-Z1", path], { encoding: "utf8" }).trim().split("\n");
-    expect(entries).toContain("manifest.json");
-    expect(entries).toHaveLength(11);
-    for (const entry of entries) {
-      expect(entry).toMatch(
-        /^(?:[\w-]+\.(?:html|css|js|json)|(?:assets|icons)\/[\w-]+\.(?:css|js|png))$/,
-      );
-      const built = readFileSync(`${folder}/${entry}`);
-      expect(execFileSync("unzip", ["-p", path, entry]).equals(built), entry).toBe(true);
-    }
-  });
-}
+test("the download contains the verified extension at the ZIP root", async ({ page }) => {
+  await page.goto("./#download");
+  const filename = `auth-token-lab-${metadata.version}.zip`;
+  const downloading = page.waitForEvent("download");
+  await page.locator(`a[download][href="./downloads/${filename}"]`).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe(filename);
+  const path = await download.path();
+  const entries = execFileSync("unzip", ["-Z1", path], { encoding: "utf8" }).trim().split("\n");
+  expect(entries).toContain("manifest.json");
+  expect(entries).toContain("capture.js");
+  expect(entries).toHaveLength(15);
+  for (const entry of entries) {
+    expect(entry).toMatch(
+      /^(?:[\w-]+\.(?:html|css|js|json)|(?:assets|icons)\/[\w-]+\.(?:css|js|png))$/,
+    );
+    const built = readFileSync(`dist/${entry}`);
+    expect(execFileSync("unzip", ["-p", path, entry]).equals(built), entry).toBe(true);
+  }
+});

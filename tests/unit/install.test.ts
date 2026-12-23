@@ -18,6 +18,7 @@ type MessageListener = (
 
 function worker() {
   vi.useFakeTimers();
+  const importScripts = vi.fn();
   const getURL = vi.fn((path: string) => origin + path);
   const create = vi.fn();
   const createWindow = vi.fn().mockResolvedValue({ id: 9, tabs: [{ id: 8 }] });
@@ -34,7 +35,10 @@ function worker() {
     Date,
     setTimeout,
     clearTimeout,
+    importScripts,
   });
+  // Capture has its own tests. The launcher may load the two packaged files only.
+  expect(importScripts.mock.calls).toEqual([["capture.js", "site-tokens.js"]]);
   function send(message: unknown, sender: unknown) {
     const handler = onMessage.addListener.mock.calls[0]?.[0];
     if (!handler) throw new Error("Missing message handler");

@@ -1,3 +1,6 @@
+// Token capture and site storage are separate files so each can be reviewed on its own.
+importScripts("capture.js", "site-tokens.js");
+
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL("guide.html") });
 });

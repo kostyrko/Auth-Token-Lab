@@ -33,3 +33,22 @@ test("service guidance opens from the keyboard and explains manual assignment", 
   await assign.press("Enter");
   await expect(app.getByRole("checkbox", { name: "Sample API" })).toBeChecked();
 });
+
+test("alias buttons line up with the input when adding and renaming", async ({ app }) => {
+  const input = app.getByLabel("Service alias");
+  async function linedUp() {
+    const field = await input.boundingBox();
+    for (const name of ["Save alias", "Cancel"]) {
+      const button = await action(app, name).boundingBox();
+      if (!field || !button) throw new Error("Missing alias form");
+      expect(Math.abs(button.y - field.y), `${name} top`).toBeLessThan(1);
+      expect(Math.abs(button.height - field.height), `${name} height`).toBeLessThan(1);
+    }
+  }
+  await action(app, "Add service alias").click();
+  await linedUp();
+  await input.fill("Sample API");
+  await action(app, "Save alias").click();
+  await action(app, "Rename").click();
+  await linedUp();
+});

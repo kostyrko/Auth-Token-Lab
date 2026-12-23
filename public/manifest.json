@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Auth Token Lab",
-  "version": "0.4.0",
-  "minimum_chrome_version": "106",
+  "version": "0.7.0",
+  "minimum_chrome_version": "109",
   "background": { "service_worker": "install.js" },
   "action": {
     "default_title": "Auth Token Lab",
@@ -18,7 +18,15 @@
     "48": "icons/lab-48.png",
     "128": "icons/lab-128.png"
   },
-  "permissions": ["activeTab", "scripting"],
+  "permissions": ["activeTab", "offscreen", "scripting", "storage", "webRequest"],
+  "optional_permissions": ["clipboardWrite", "cookies"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "commands": {
+    "copy-latest": {
+      "suggested_key": { "default": "Alt+Shift+C" },
+      "description": "Copy the latest token for the chosen API"
+    }
+  },
   "content_security_policy": {
     "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'"
   }

@@ -11,7 +11,7 @@
 <body>
   <header>
     <img src="/icons/lab-128.png" width="32" height="32" alt="" />
-    <div class="brand"><h1>Auth Token Lab</h1><span id="context"></span></div>
+    <div class="brand"><h1>Auth Token Lab</h1><span id="context"></span><span id="target" hidden></span></div>
     <button id="help" type="button" aria-label="Help" title="Quick guide" aria-haspopup="dialog">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 0 1 5.5.7c0 2.1-2.8 2.4-2.8 4.1M12 17v.1"/>
@@ -43,16 +43,24 @@
       <button id="open-guide" type="button" class="primary" title="Read the full guide and try the tutorials">Open guide</button>
       <button id="close-guide" type="button" autofocus>Close</button>
     </div>
+    <h3>See the token your app sends</h3>
+    <p>In Tokens, choose Enable on this tab under Latest token per API. Use your QA site, then pick an API to copy its latest token or read its claims. Reading continues when this popup closes. Stop reading clears the tokens.</p>
+    <h3>Change a saved token</h3>
+    <p>In Storage, Find tokens lists what your site keeps in the browser. Replace, break or remove one, reload the page and see how the app reacts. Then choose Undo. These changes are real, so use a test account.</p>
+    <h3>Check your QA site</h3>
+    <p>Choose Separate window, then QA site checks. Compare one action before and after a test condition. Check your team’s server evidence before deciding whether protected data was released.</p>
     <h3>Read a token</h3>
-    <p>In Tokens, choose Inspect token. Paste a test value with or without Bearer, or try the example JWT. Reveal shows the value for 10 seconds.</p>
-    <h3>Work with several APIs</h3>
-    <p>On your QA site, choose Separate window first. Test this tab lets you save a test token for each API, copy it or open JWT claims. Detection never reads authentication headers. Use Assign test token to share one sample across APIs.</p>
+    <p>In Tokens, choose Inspect token. Paste a test value with or without Bearer, or try the example JWT. Compare two JWTs shows which permissions and dates changed. Reveal shows a value for 10 seconds.</p>
+    <h3>Save your own tokens per API</h3>
+    <p>On your QA site, open Separate window first. In Test this tab, choose an API and paste its QA token. You’ll see the last token you saved for that API. Refresh APIs never collects tokens.</p>
+    <p>Open JWT claims → Show full JWT to see the header and payload for 30 seconds. These fields can include personal data.</p>
+    <p>After saving lets you copy on each save for one API. Keep my last 10 test tokens lets you revisit earlier saves in this window. Both options start off. Clipboard copies can outlast the session.</p>
     <h3>Check how a site recovers</h3>
     <p>Storage lets you preview a key by name. Remove entry changes the site and may sign you out. Try the same action again and record what happens.</p>
     <h3>Check expiry</h3>
     <p>Simulate moves a copy of the clock. T0 is the test start. A token can be used from nbf until just before exp. Only the server can confirm access.</p>
     <h3>Explore sample data</h3>
-    <p>Demo has two sample sessions and simulated storage. Switching modes clears this session. Copies already in your clipboard remain.</p>
+    <p>The expiry and shared token tutorials, Simulator and Demo cookies use examples or a local clock. Switching modes clears this session. Copies already in your clipboard remain.</p>
   </dialog>
 </body>
 </html>

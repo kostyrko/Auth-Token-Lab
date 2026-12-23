@@ -285,7 +285,7 @@ test("starts with two independent clocks and sends only a copy of the times to s
   await expect(card(page, "A")).toContainText("18m 24s left");
   await page.clock.setFixedTime(new Date("2030-01-01T10:24:59Z"));
   await button(page, "Tick").click();
-  await expect(card(page, "B")).toContainText("EXPIRED");
+  await expect(card(page, "B")).toContainText("Expired");
   await expect(card(page, "A")).toContainText("5m 1s left");
   await expect(page.locator("#alerts")).toHaveText("0");
   await page.clock.setFixedTime(new Date("2030-01-01T10:25:00Z"));
@@ -295,19 +295,19 @@ test("starts with two independent clocks and sends only a copy of the times to s
   await expect(page.locator("#alerts")).toHaveText("1");
   await page.clock.setFixedTime(new Date("2030-01-01T11:00:00Z"));
   await button(page, "Tick").click();
-  await expect(card(page, "A")).toContainText("EXPIRED");
+  await expect(card(page, "A")).toContainText("Expired");
   await expect(card(page, "A").getByText("Expiring soon")).toBeHidden();
   await expect(page.locator("#alerts")).toHaveText("1");
 });
 
-test("unknown expiry stays unknown and a future start still shows NOT_YET", async ({ page }) => {
+test("unknown expiry stays unknown and a future start says so in plain words", async ({ page }) => {
   await page.clock.setFixedTime(new Date(1500000));
   await assign(page, "Web API", jwt({ nbf: 1600 }));
-  await expect(card(page, "A")).toContainText("NOT_YET");
+  await expect(card(page, "A")).toContainText("Not valid yet");
   await expect(card(page, "A")).toContainText("Expiry unknown");
   await expect(card(page, "A").getByText("Expiring soon")).toBeHidden();
   await page.clock.setFixedTime(new Date(1600000));
   await button(page, "Tick").click();
-  await expect(card(page, "A")).toContainText("UNKNOWN");
+  await expect(card(page, "A")).toContainText("No expiry time");
   await expect(card(page, "A").getByText("Expiring soon")).toBeHidden();
 });

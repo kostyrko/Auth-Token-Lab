@@ -3,10 +3,11 @@ import manifest from "../../public/manifest.json" with { type: "json" };
 import { expiryOffset, storageFixtures } from "../../src/domain/storage-fixtures";
 
 describe("Demo storage fixtures", () => {
-  it("uses only bounded example fields and requests no cookie or storage access", () => {
-    const permissions: { permissions?: string[]; optional_permissions?: string[] } = manifest;
-    const all = [...(permissions.permissions ?? []), ...(permissions.optional_permissions ?? [])];
-    for (const name of ["cookies", "storage", "unlimitedStorage"]) expect(all).not.toContain(name);
+  it("uses only bounded example fields and the package asks for no cookies at install", () => {
+    // The storage permission is the extension's own memory area. Demo never reads real cookies.
+    for (const name of ["cookies", "unlimitedStorage", "browsingData"])
+      expect(manifest.permissions).not.toContain(name);
+    expect(manifest.optional_permissions).toEqual(["clipboardWrite", "cookies"]);
     const allowed = new Set([
       "store",
       "fixtureKey",

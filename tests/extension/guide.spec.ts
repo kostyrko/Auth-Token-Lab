@@ -43,6 +43,25 @@ test("the guide warns before leaving the toolbar and never receives a sample", a
       true,
     );
   }
+  // The guide opens on install, so its first button leads to the main feature.
+  await guide.getByRole("link", { name: "Set it up" }).click();
+  await expect(guide.locator("#latest h2")).toBeInViewport();
+  await guide.getByRole("navigation").getByText("Run a QA site check").click();
+  const checks = guide.locator("#security");
+  await expect(checks.locator("h2")).toBeInViewport();
+  await expect(checks.locator(".steps strong")).toContainText([
+    "Separate window → Open window",
+    "Tokens → QA site checks",
+    "Start baseline",
+    "Check baseline",
+    "Start comparison",
+    "Check result",
+  ]);
+  await expect(checks).toContainText("Record server evidence (optional)");
+  await guide.getByRole("navigation").getByText("Test your judgment").click();
+  const first = guide.locator("#self-check details").first();
+  await first.locator("summary").press("Enter");
+  await expect(first.getByText("Pending")).toBeVisible();
   await guide.getByRole("navigation").getByText("Common questions").click();
   await guide.locator("#help summary").first().press("Enter");
   await expect(guide.locator("#help details[open] p")).toBeVisible();
@@ -67,6 +86,7 @@ test("both offline tutorials open independent workspaces and reproduce the guide
     "popup.html#example",
   );
   await expect(example.getByText("reports:download")).toBeVisible();
+  await expect(example.getByRole("button", { name: "Show full JWT" })).toHaveCount(0);
   await example.getByText("Issued, usable and expiry times", { exact: true }).click();
   await expect(example.getByText("30 min (1800 s)")).toBeVisible();
   await action(example, "Simulate expiry").click();

@@ -58,6 +58,21 @@
   border-top: 1px solid var(--line);
   padding-top: 10px;
 }
+.full-claims {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 10px;
+}
+.full-claims pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  direction: ltr;
+}
+.full-claims pre:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .claim-values {
   display: flex;
   flex-wrap: wrap;
@@ -89,6 +104,10 @@
 .token-clock {
   font-size: 0.93rem;
   font-variant-numeric: tabular-nums;
+}
+
+.token-clock small {
+  display: block;
 }
 
 .token-clock .row {

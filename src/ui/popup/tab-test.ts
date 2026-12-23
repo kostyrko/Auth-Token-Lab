@@ -1,35 +1,81 @@
 import type { TestSessions } from "../../application/test-sessions";
-import { alertActive } from "../../domain/time";
-import { inspectTime } from "../../domain/token-summary";
+import type { CopyFormat } from "../../platform/browser/ephemeral-values";
+import { createRecentTokens } from "./recent-tokens";
 import type { createServices } from "./services";
 import { tokenActions } from "./token-actions";
 import { description, utc } from "./token-claims";
-import { tokenClock } from "./token-clock";
+import { inspectionClock } from "./token-clock";
 import { inputMessages, testTokenInput } from "./token-editor";
-import { btn, el, type Panel } from "./ui";
+import { btn, el, type Panel, preferredApi } from "./ui";
+
+type TabTest = Panel & {
+  prune: (ids: string[]) => void;
+  hasSettings: () => boolean;
+};
+
+function copyChoice(current?: CopyFormat) {
+  const field = el("label", "After saving", "field");
+  const select = el("select");
+  select.setAttribute("aria-label", "After saving");
+  select.add(new Option("Don’t copy", ""));
+  select.add(new Option("Copy token", "raw"));
+  select.add(new Option("Copy with Bearer", "bearer"));
+  select.value = current ?? "";
+  const hint = el(
+    "small",
+    "Each save for this API copies to the system clipboard. Clipboard history may keep a copy.",
+    "warning",
+  );
+  hint.hidden = !current;
+  select.onchange = () => {
+    hint.hidden = !select.value;
+  };
+  field.append(select, hint);
+  return { field, select };
+}
 
 // Show one API at a time, using the same assignments as the full Tokens list.
 export function createTabTest(
   sessionsForView: () => TestSessions,
   services: ReturnType<typeof createServices>,
   stop: () => void,
-): Panel {
+): TabTest {
+  const recent = createRecentTokens();
+  const formats = new Map<string, CopyFormat>();
+  const hasSettings = () => recent.enabled || formats.size > 0;
   let selected = "";
   let dispose: (() => void) | undefined;
   let tick: (() => void) | undefined;
 
   function leave() {
+    recent.leave();
     dispose?.();
     dispose = tick = undefined;
   }
 
   return {
     leave,
+    hasSettings,
+    historyImpact: () =>
+      hasSettings()
+        ? [
+            "This clears recent test tokens and turns off remembering and copying on save. Clipboard copies remain.",
+          ]
+        : [],
+    prune(ids) {
+      recent.prune(ids);
+      for (const id of formats.keys()) if (!ids.includes(id)) formats.delete(id);
+    },
     clear() {
       leave();
+      recent.clear();
+      formats.clear();
       selected = "";
     },
-    tick: () => tick?.(),
+    tick() {
+      tick?.();
+      recent.tick();
+    },
     render(root, ui) {
       leave();
       const target = services.target();
@@ -66,7 +112,9 @@ export function createTabTest(
         );
         return;
       }
-      if (!ui.services.some((s) => s.id === selected))
+      const preferred = preferredApi(ui, ui.services);
+      if (preferred) selected = preferred.id;
+      else if (!ui.services.some((s) => s.id === selected))
         selected = ui.services.length === 1 ? (ui.services[0]?.id ?? "") : "";
       const field = el("label", "API", "field");
       const picker = el("select");
@@ -81,11 +129,15 @@ export function createTabTest(
       }
       field.append(picker);
       const body = el("div", "", "stack");
-      card.append(field, body);
+      const recentRoot = el("div");
+      card.append(field, body, recentRoot);
       picker.onchange = () => {
         selected = picker.value;
+        const chosen = ui.services.find((api) => api.id === selected);
+        if (chosen) ui.selectApi?.(chosen);
         ui.notify("");
         show();
+        field.scrollIntoView({ block: "start" });
       };
 
       function show(edit = false) {
@@ -93,13 +145,15 @@ export function createTabTest(
         refresh.disabled = false;
         if (edit) ui.notify("");
         body.replaceChildren();
+        recentRoot.replaceChildren();
+        recent.render(recentRoot, ui);
         const api = ui.services.find((s) => s.id === selected);
         const owner = sessions.list().find((s) => s.services.includes(selected));
         if (!api || !owner || edit) {
           body.append(
             el(
               "p",
-              "Use a test token supplied by your team. The extension doesn’t read sign-in tokens from requests.",
+              "Paste a token from your QA account. To read the token the app really sends, go back to Tokens and use Latest token per API.",
               "small muted",
             ),
           );
@@ -133,30 +187,52 @@ export function createTabTest(
             input.removeAttribute("aria-invalid");
           };
           const actions = el("div", "", "actions");
+          const choice = copyChoice(formats.get(api.id));
           const save = btn(
             "Save token",
             async () => {
-              if (save.disabled || !save.isConnected || !ui.room(1)) return;
-              save.disabled = true;
+              const format = choice.select.value;
+              if (format !== "" && format !== "raw" && format !== "bearer") return;
+              const events = format ? 2 : 1;
+              if (save.disabled || !save.isConnected || !ui.room(events)) return;
+              save.disabled = choice.select.disabled = true;
               input.readOnly = true;
               const valid = await ui.checkContext().catch(() => false);
-              if (!save.isConnected) return;
-              save.disabled = false;
+              if (!save.isConnected || selected !== api.id) return;
+              save.disabled = choice.select.disabled = false;
               input.readOnly = false;
               if (!valid || services.target() !== target) {
                 input.value = "";
                 refresh.disabled = false;
                 return fail("The page changed. Reopen the extension on your QA site.");
               }
-              if (!ui.room(1)) return fail(inputMessages["History full"]);
+              if (!ui.room(events)) return fail(inputMessages["History full"]);
               const result = sessions.create(input.value, [api.id]);
               if ("error" in result) return fail(inputMessages[result.error]);
+              recent.remember(input.value, api.id);
+              if (format) formats.set(api.id, format);
+              else formats.delete(api.id);
               ui.changed();
               ui.audit("ASSIGNED", "Manual");
               show();
               ui.notify(`Saved a test token for ${api.name}`);
-              body.querySelector("h3")?.focus({ preventScroll: true });
+              const saved = body.querySelector("h3");
+              saved?.focus({ preventScroll: true });
               body.scrollIntoView({ block: "start" });
+              if (!format) return;
+              const revision = ui.revision;
+              const ok = await sessions.copyAs(result.id, format, ui.copy);
+              if (!saved?.isConnected || ui.revision !== revision || selected !== api.id) return;
+              ui.audit(ok ? "COPY_OK" : "COPY_DENIED", "Manual");
+              if (!ok)
+                return ui.notify(
+                  "Token saved. Clipboard blocked. It may still hold an older token.",
+                );
+              ui.notify(
+                format === "raw"
+                  ? "Saved and copied token only"
+                  : "Saved and copied with Bearer prefix",
+              );
             },
             "primary",
           );
@@ -173,7 +249,7 @@ export function createTabTest(
               }),
             );
           }
-          body.append(label, error, actions);
+          body.append(label, error, choice.field, actions);
           if (edit) input.focus();
           dispose = () => {
             input.value = "";
@@ -197,14 +273,27 @@ export function createTabTest(
             "muted",
           ),
         );
-        const clock = tokenClock(body, owner.id, facts);
-        tick = () => {
-          const time = inspectTime(facts, Date.now() / 1000);
-          clock(time, alertActive(time.remaining, ui.alertLead));
-        };
-        tick();
+        tick = inspectionClock(body, facts, ui, owner.id);
         dispose = tokenActions(body, owner, sessions, ui, facts, "site");
         body.append(btn("Replace token", () => show(true)));
+        const format = formats.get(api.id);
+        if (format) {
+          const status = el("div", "", "row");
+          status.append(
+            el("small", format === "raw" ? "On save · Copy token" : "On save · Copy with Bearer"),
+            btn(
+              "Turn off copying on save",
+              () => {
+                formats.delete(api.id);
+                status.remove();
+                title.focus();
+                ui.notify("Copying on save turned off for this API.");
+              },
+              "quiet",
+            ),
+          );
+          body.append(status);
+        }
       }
       show();
     },

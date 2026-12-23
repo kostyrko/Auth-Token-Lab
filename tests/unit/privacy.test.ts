@@ -15,10 +15,10 @@ import { join, resolve } from "node:path";
 import { build, minifySync, parseSync } from "vite";
 import { describe, expect, it } from "vitest";
 import manifest from "../../public/manifest.json";
-import { auditPrivacy, canaries, countMarkers } from "../../scripts/privacy";
+import { auditPrivacy, canaries, countMarkers, workerHashes } from "../../scripts/privacy";
 
 const config = { use: { trace: "off", screenshot: "off", video: "off" } };
-const sample = { ...manifest, permissions: ["activeTab", "scripting"] };
+const sample = manifest;
 const js = "dist/assets/popup-a.js";
 const css = "dist/assets/popup-b.css";
 const html = "dist/popup.html";
@@ -32,7 +32,7 @@ function fixture(root: string) {
   for (const name of ["package.json", "package-lock.json"]) copyFileSync(name, file(name));
   for (const folder of ["dist", "public"]) {
     cpSync("public/icons", file(`${folder}/icons`), { recursive: true });
-    for (const name of ["guide.html", "guide.css", "install.js"])
+    for (const name of ["guide.html", "guide.css", ...Object.keys(workerHashes)])
       copyFileSync(`public/${name}`, file(`${folder}/${name}`));
   }
   mkdirSync(file("dist/assets"));
@@ -72,11 +72,15 @@ describe("QA-01 and QA-35 static controls", () => {
     const { scan, writeManifest } = fixture(temp.path);
     for (const delta of [
       { permissions: [] },
-      ...["cookies", "webRequest", "storage", "tabs", "clipboardRead", "clipboardWrite"].map(
-        (p) => ({ permissions: [...sample.permissions, p] }),
-      ),
+      { permissions: ["activeTab", "scripting"] },
+      ...["cookies", "webRequestBlocking", "tabs", "clipboardRead", "clipboardWrite"].map((p) => ({
+        permissions: [...sample.permissions, p],
+      })),
       { host_permissions: ["<all_urls>"] },
-      { optional_permissions: ["storage"] },
+      { host_permissions: ["https://*/*"] },
+      { optional_host_permissions: ["<all_urls>"] },
+      { optional_permissions: [...sample.optional_permissions, "history"] },
+      { commands: {} },
       { content_scripts: [] },
       { background: { service_worker: "worker.js" } },
       {
@@ -137,6 +141,10 @@ describe("QA-01 and QA-35 static controls", () => {
     using temp = mkdtempDisposableSync(join(tmpdir(), "atl-policy-"));
     const { file, scan } = fixture(temp.path);
     for (const [asset, extra, problem] of [
+      ["capture.js", "chrome.webRequest.onBeforeRequest.addListener(() => {});", "script"],
+      ["site-tokens.js", "chrome.cookies.getAll({});", "script"],
+      ["copy.js", "document.execCommand('paste');", "script"],
+      ["copy.html", '<script src="other.js"></script>', "script"],
       ["install.js", "chrome.runtime.onStartup.addListener(() => {});", "script"],
       ["guide.css", '@import "other.css"', "styles"],
       ["guide.html", '<script src="install.js"></script>', "markup"],
@@ -182,17 +190,51 @@ describe("QA-01 and QA-35 static controls", () => {
     }
   });
 
-  it("permits only the two internal workspace messages with the expected fields", () => {
+  it("permits only the internal messages with the expected fields", () => {
     using temp = mkdtempDisposableSync(join(tmpdir(), "atl-policy-"));
     const { file, scan } = fixture(temp.path);
     const open = "['open-workspace',e.tabId,e.windowId,e.documentId]";
     const claim = "'claim-workspace'";
-    for (const arg of [open, claim, open.replaceAll("'", "`"), claim.replaceAll("'", "`")]) {
+    const capture = [
+      ...["state", "pause", "resume", "stop", "forget"].map((name) => `"capture-${name}"`),
+      "['capture-start',t.tabId,t.documentId]",
+      "['capture-read',t.id]",
+      "['capture-select',t.id]",
+      "['capture-drop',t.id]",
+      "['capture-call',t.id]",
+      "['capture-renew',t.id]",
+      "['capture-auto',t.id]",
+      "'capture-auto-off'",
+      ...["state", "refind", "reload", "clear"].map((name) => `"site-${name}"`),
+      "['site-find',t.tabId,t.documentId]",
+      "['site-locate',e.store,e.key]",
+      "['site-read',e.id]",
+      "['site-write',e.id,e.value]",
+    ];
+    for (const arg of [
+      ...capture,
+      open,
+      claim,
+      open.replaceAll("'", "`"),
+      claim.replaceAll("'", "`"),
+    ]) {
       writeFileSync(file(js), `chrome.runtime.sendMessage(${arg})`);
       expect(scan().ok).toBe(true);
     }
     for (const arg of [
       "'other'",
+      "'capture-all'",
+      "['capture-read',t.value]",
+      "['capture-renew',t.value]",
+      "['capture-auto',t.value]",
+      "['site-write',e.value,e.id]",
+      "['site-write',e.id,other.value]",
+      "['site-write',e.id,raw]",
+      "['site-read',e.id,e.value]",
+      "['capture-read',t.id,t.value]",
+      "['capture-start',t.tabId]",
+      "['capture-start',t.tabId,u.documentId]",
+      "['capture-select',name]",
       `'recipient',${claim}`,
       `${claim},{}`,
       "payload",
@@ -286,6 +328,9 @@ describe("QA-01 and QA-35 static controls", () => {
       "other.runtime.sendMessage('claim-workspace')",
       "const send = chrome.runtime.sendMessage",
       "chrome.windows.create({})",
+      "chrome.webRequest.onSendHeaders.addListener(listener)",
+      "chrome.permissions.getAll()",
+      "chrome.permissions.remove({})",
       "globalThis.chrome?.cookies",
       "document.cookie",
       "navigator.clipboard.readText()",
