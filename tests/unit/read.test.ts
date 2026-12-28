@@ -76,10 +76,10 @@ describe("isolated resource adapter", () => {
     expect(read(3)).toEqual(after);
     expect(getEntriesByType).toHaveBeenCalledTimes(3);
     expect(getEntriesByType).toHaveBeenCalledWith("resource");
-    expect(JSON.stringify(after)).not.toMatch(/MARKER|https|example|\/api|session-a/);
+    expect(JSON.stringify(after)).not.toMatch(/MARKER|session-a/);
   });
 
-  it("QA-03 keeps B ports and versions separate, combining unknown routes within one origin", () => {
+  it("QA-03 keeps B ports, versions and unfamiliar addresses separate", () => {
     // Only the main frame's timing buffer is passed to the function.
     buffer = expectedB
       .filter((e) => e.frame === "main")
@@ -91,10 +91,11 @@ describe("isolated resource adapter", () => {
       ["Management", "", 3, 1],
       ["Web", "v1", 4, 1],
       ["Web", "v2", 5, 1],
-      ["Candidate", "", 6, 2],
+      ["Candidate", "", 6, 1],
+      ["Candidate", "", 7, 1],
     ]);
-    expect(new Set(groups.map((g) => g.id)).size).toBe(6);
-    expect(JSON.stringify(groups)).not.toMatch(/MARKER|example|\/api|https/);
+    expect(new Set(groups.map((g) => g.id)).size).toBe(7);
+    expect(JSON.stringify(groups)).not.toMatch(/MARKER/);
   });
 
   it("matches complete case-sensitive segments and leaves encoded separators untouched", () => {
@@ -116,13 +117,25 @@ describe("isolated resource adapter", () => {
       "/graphql",
       "/payload.json",
     ].map((path) => row(O1 + path));
-    expect(read().groups.map((g) => [g.rule, g.version, g.count])).toEqual([
+    const { groups } = read();
+    const known = groups.filter((g) => g.rule !== "Candidate");
+    expect(known.map((g) => [g.rule, g.version, g.count])).toEqual([
       ["Web", "", 2],
       ["Management", "", 1],
       ["Reports", "", 1],
       ["Management", "v1", 1],
       ["Reports", "v2", 1],
-      ["Candidate", "", 10],
+    ]);
+    const others = groups.filter((g) => g.rule === "Candidate");
+    expect(others.map((g) => [g.path, g.count])).toEqual([
+      ["/api/webhook", 1],
+      ["/api/web", 2],
+      ["/api", 1],
+      ["/{id}", 2],
+      ["/api/v3/web", 1],
+      ["/api/v2/custom", 1],
+      ["/other", 1],
+      ["/graphql", 1],
     ]);
   });
 
@@ -139,7 +152,7 @@ describe("isolated resource adapter", () => {
     ];
     const snapshot = read();
     expect(snapshot.groups.map((g) => g.count)).toEqual([2, 2, 1, 1]);
-    expect(JSON.stringify(snapshot)).not.toMatch(/MARKER|example|https?|start|\/api/);
+    expect(JSON.stringify(snapshot)).not.toMatch(/MARKER|start|[?#@]/);
   });
 
   it("ignores malformed inputs, non-HTTP resources, disallowed initiators and static files", () => {
@@ -387,9 +400,7 @@ describe("isolated resource adapter", () => {
       statuses: [403, 401, 200],
       limited: false,
     });
-    expect(JSON.stringify(finish)).not.toMatch(
-      /MARKER|http|example|\/api|startTime|responseStatus/,
-    );
+    expect(JSON.stringify(finish)).not.toMatch(/MARKER|startTime|responseStatus/);
     expect(observe(5, id, "finish")).toEqual(lost);
     expect(read(6)).not.toHaveProperty("check");
     expect(status).toHaveBeenCalledTimes(1);
@@ -491,7 +502,16 @@ describe("isolated resource adapter", () => {
 });
 
 describe("reading allowlist", () => {
-  const group = { id: "a".repeat(32), count: 1, last: 5, ordinal: 1, rule: "Web", version: "" };
+  const group = {
+    id: "a".repeat(32),
+    count: 1,
+    last: 5,
+    ordinal: 1,
+    rule: "Web",
+    version: "",
+    origin: O1,
+    path: "/api/web",
+  };
   const good = { epoch: "b".repeat(32), partial: false, groups: [group] };
 
   it("accepts statuses only on an explicit finish with bounded counts and plain entries", () => {
@@ -554,18 +574,22 @@ describe("reading allowlist", () => {
     expect(get).not.toHaveBeenCalled();
   });
 
-  it("returns an API origin only when token reading asked for it", () => {
-    const named = { ...group, origin: "https://app.example.test:8443" };
-    expect(isReading({ ...good, groups: [named] }, undefined, true)).toBe(true);
-    expect(isReading({ ...good, groups: [group] }, undefined, true)).toBe(false);
-    for (const origin of [
-      "https://app.example.test/private",
-      "https://user@app.example.test",
-      "chrome://settings",
-      "",
-      7,
+  it("accepts only a plain origin and an address without private parts", () => {
+    const candidate = { ...group, rule: "Candidate" };
+    for (const path of ["", "/{id}", "/orders", "/api/v2/sales-orders", "/{id}/reports", "/oauth2"])
+      expect(isReading({ ...good, groups: [{ ...candidate, path }] }), path).toBe(true);
+    for (const delta of [
+      ...[`${O1}/private`, "https://user@app.example.test", "chrome://settings", "", 7].map(
+        (origin) => ({ origin }),
+      ),
+      ...["orders", "/orders?q=1", "/orders#x", "/user/7", "/a@b.test", "/a%40b", "/", 7].map(
+        (path) => ({ path }),
+      ),
+      { path: `/${"long/".repeat(40)}` },
     ])
-      expect(isReading({ ...good, groups: [{ ...group, origin }] }, undefined, true)).toBe(false);
+      expect(isReading({ ...good, groups: [{ ...candidate, ...delta }] })).toBe(false);
+    expect(isReading({ ...good, groups: [{ ...group, path: "/orders" }] })).toBe(false);
+    expect(isReading({ ...good, groups: [{ ...group, version: "v1" }] })).toBe(false);
   });
 
   it("checks rules, versions, ordinals, counter totals and identifier uniqueness", () => {
@@ -586,7 +610,6 @@ describe("reading allowlist", () => {
       { last: -1 },
       { last: 1.5 },
       { last: "5" },
-      { origin: "https://app.example.test" },
     ])
       expect(isReading({ ...good, groups: [{ ...group, ...delta }] })).toBe(false);
     const second = { ...group, id: "c".repeat(32), ordinal: 500, count: 499 };

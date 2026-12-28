@@ -8,6 +8,7 @@ test("feature limits and release notes stay beside the correct labels", async ({
   await page.goto("./#status");
   const notes = (version: string) =>
     page.locator("#changelog").getByText(version, { exact: true }).locator("+ dd");
+  await expect(notes("0.8.0")).toContainText("Token reading");
   await expect(notes("0.7.1")).toContainText("privacy policy");
   await expect(notes("0.7.0")).toContainText("Latest token per API");
   await expect(notes("0.7.0")).toContainText("offscreen");
@@ -15,7 +16,7 @@ test("feature limits and release notes stay beside the correct labels", async ({
     page.locator("#status dt", { hasText: "Renewal limits" }).locator("+ dd"),
   ).toContainText("Get a new token");
   await expect(page.locator("#status dt", { hasText: "Outside" }).locator("+ dd")).toContainText(
-    "IndexedDB",
+    "page memory",
   );
   await expect(
     page.locator("#status dt", { hasText: "On a QA site" }).locator("+ dd"),
@@ -198,7 +199,7 @@ test("the public privacy policy is reachable from the download and works without
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy policy");
   await expect(page.locator("script, input, form, iframe")).toHaveCount(0);
   await expect(page.locator("#access")).toContainText("HttpOnly");
-  await expect(page.locator("#retention")).toContainText("Stop reading");
+  await expect(page.locator("#retention")).toContainText("Turning off Token reading");
   await expect(page.locator("#sharing")).toContainText("clipboard history");
   await expect(page.locator("#limited-use a")).toHaveAttribute(
     "href",

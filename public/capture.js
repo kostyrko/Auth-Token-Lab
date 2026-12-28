@@ -55,20 +55,30 @@ function showBadge() {
   chrome.action.setTitle({ tabId, title }).catch(() => {});
 }
 
-// The same naming rules as API detection. Otherwise show one short word from the path,
-// never a number, an e-mail address or anything that could identify an account.
+// The same rules as addressPath in src/platform/chrome/read.ts. Keep the first word that names
+// a service, with a prefix such as /api/v2. Never keep a query, a number or an e-mail address.
+function addressPath(pathname) {
+  const parts = [];
+  for (const part of pathname.split("/").filter(Boolean).slice(0, 6)) {
+    const prefix = /^(?:apis?|rest|gateway|services?|v\d{1,2}(?:\.\d{1,2})?)$/i.test(part);
+    const plain =
+      prefix || (part.length <= 24 && /^(?:oauth2|[a-z]+(?:[-_][a-z]+){0,3})$/i.test(part));
+    parts.push(plain ? part.toLowerCase() : "{id}");
+    if (plain && !prefix) break;
+  }
+  while (parts.length > 1 && parts.at(-1) === "{id}") parts.pop();
+  return parts.map((part) => `/${part}`).join("");
+}
 function identify(address) {
   const { origin, host, pathname } = new URL(address);
   if (assetPath.test(pathname)) return null;
+  const path = addressPath(pathname);
   const known = /^\/api\/(?:(v1|v2)\/)?(web|management|reports)(?:\/|$)/.exec(pathname);
   if (known) {
     const rule = { web: "Web", management: "Management", reports: "Reports" }[known[2]];
-    return { origin, host, rule, version: known[1] ?? "", path: "" };
+    return { origin, host, rule, version: known[1] ?? "", path };
   }
-  const word =
-    pathname.split("/").find((part) => part && !/^(?:api|rest|v\d+(?:\.\d+)*)$/i.test(part)) ?? "";
-  const path = /^[a-z]+(?:[-_][a-z]+){0,3}$/i.test(word) && word.length <= 24 ? word : "";
-  return { origin, host, rule: "Candidate", version: "", path: path.toLowerCase() };
+  return { origin, host, rule: "Candidate", version: "", path };
 }
 
 function findApi(address) {

@@ -22,7 +22,9 @@ const collisions: Row[] = [
   ["Management API", 1],
   ["Web API v1", 1],
   ["Web API v2", 1],
-  ["API 6", 2],
+  // Unfamiliar addresses. The host has a new port in every run, so compare the end.
+  ["/api/webhook", 1],
+  ["/api/custom", 1],
 ];
 // The last 500 entries start at slot 20 of the 21-slot cycle. Slot 16
 // is the oldest group. All retained labels need the ordinal suffix.
@@ -115,17 +117,18 @@ async function check(control: Page, rows: Row[], status = "", first = false) {
         rows.length === actual.length &&
         rows.every(([name, count], index) => {
           const row = actual[index];
-          const confidence = name === "API 6" ? "Candidate" : "Known prefix";
+          const title = row?.querySelector("strong")?.textContent;
+          const confidence = name.startsWith("/") ? "Candidate" : "Known prefix";
           return (
-            row?.querySelector("strong")?.textContent === name &&
-            row.querySelector(".badge")?.textContent === "Unassigned" &&
-            row.querySelector(".small")?.textContent ===
+            (name.startsWith("/") ? title?.endsWith(name) : title === name) &&
+            row?.querySelector(".badge")?.textContent === "Unassigned" &&
+            row?.querySelector(".small")?.textContent ===
               `Detected · ${confidence} · ${count} request${count === 1 ? "" : "s"}`
           );
         });
       const text = doc.documentElement.outerHTML;
       const safe =
-        !/MARKER|SYNTHETIC_EXCEPTION|127\.0\.0\.1|\/api\/|https?:\/\//i.test(text) &&
+        !/MARKER|SYNTHETIC_EXCEPTION|https?:\/\//i.test(text) &&
         !popup.localStorage.length &&
         !popup.sessionStorage.length;
       const blocked = status === "Unavailable on this page" || status === "Detection stopped";

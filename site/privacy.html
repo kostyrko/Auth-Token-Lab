@@ -32,23 +32,23 @@
     </nav>
     <main>
       <section id="privacy">
-        <span class="kicker">Last updated <time datetime="2026-12-23">23 December 2026</time></span>
+        <span class="kicker">Last updated <time datetime="2026-12-28">28 December 2026</time></span>
         <h1>Privacy policy</h1>
         <p>Auth Token Lab helps you test authentication on a QA site you have permission to use. It processes your test data locally in Chrome. The extension has no analytics, sends no test data to its developer or an AI service, and does not sell or use your data for advertising.</p>
         <aside><strong>Use a test account in a separate Chrome profile.</strong> Tokens can grant access to an account. Clipboard copies and changes to a site’s own storage or cookies can outlast your test.</aside>
       </section>
       <section id="access">
         <h2>What the extension reads</h2>
-        <p><strong>When you open the toolbar on a site,</strong> Auth Token Lab checks the selected tab and reads resource URLs and timing from that page to group API requests. It uses tab and document identifiers to keep the separate window linked. QA site checks compare counts, available HTTP status codes and the outcomes you record.</p>
-        <p><strong>Enable on this tab</strong> starts reading outgoing fetch and XHR request headers for the selected site. The extension looks for Bearer tokens in the Authorization header. It keeps the latest token for up to 20 APIs, the ten most recent changes, request times and counts, and the last method, host and path for each API. The path can contain identifiers. It omits the query string and does not read request or response bodies. Additional API hosts require your approval.</p>
-        <p><strong>Find tokens</strong> scans the site’s local and session storage, including nested values, for likely tokens. You can also open a specific key. <strong>Include cookies</strong> requires cookie and site access and can include HttpOnly cookies. The extension handles names, values, cookie attributes and, for review and undo, the full selected entry. An entry can include unrelated profile data.</p>
+        <p><strong>When you open the toolbar on a site,</strong> Auth Token Lab checks the selected tab and reads resource URLs and timing from that page to group API requests. It shows the host and the start of the path for each group. Numbers, email addresses and long values in that part are replaced with <code>{id}</code>, and the query string is dropped. A name made of plain letters can still appear. These addresses stay in the open view and in Chrome’s session memory, outside history and reports. It uses tab and document identifiers to keep the separate window linked. QA site checks compare counts, available HTTP status codes and the outcomes you record.</p>
+        <p><strong>The Token reading switch</strong>, or <strong>Enable on this tab</strong>, starts reading outgoing fetch and XHR request headers for the selected site. The extension looks for Bearer tokens in the Authorization header. It keeps the latest token for up to 20 APIs, the ten most recent changes, request times and counts, and the last method, host and path for each API. The path can contain identifiers. It omits the query string and does not read request or response bodies. Additional API hosts require your approval.</p>
+        <p><strong>Find tokens</strong> scans the site’s local storage, session storage and IndexedDB databases, including nested values, for likely tokens. It only reads IndexedDB and never changes it. You can also open a specific key. <strong>Include cookies</strong> requires cookie and site access and can include HttpOnly and partitioned cookies. The extension handles names, values, cookie attributes and, for review and undo, the full selected entry. An entry can include unrelated profile data.</p>
         <p><strong>Tokens you enter or inspect</strong> can include account identifiers, email addresses, roles and expiry dates. The extension decodes JWT claims locally to explain or compare them. It cannot verify a signature or confirm access.</p>
       </section>
       <section id="retention">
         <h2>How to clear data</h2>
         <p>Captured tokens, storage results and undo records use Chrome’s in-memory session storage. They can survive a closed popup or a page reload. With site access, capture can wait for a sign-in redirect to return. Pausing keeps the current data.</p>
         <ul class="steps">
-          <li><strong>Stop reading</strong> clears captured tokens and stops automatic copying. Use <strong>Turn off shortcut</strong> to remove clipboard permission.</li>
+          <li><strong>Turning off Token reading</strong> clears captured tokens and stops automatic copying. Use <strong>Turn off shortcut</strong> to remove clipboard permission.</li>
           <li><strong>Undo</strong> any storage changes you want to reverse while the entry still matches. Then choose <strong>Finish</strong> to discard storage results and undo records. This releases cookie access. Host access is released when capture and any cookie work have ended.</li>
           <li><strong>Clear session</strong> ends both activities and clears the current window’s test data. Closing the QA tab or exiting Chrome also clears the associated capture and storage records. The extension checks for an hour of inactivity when it next processes a relevant event or action. A site name and end status can remain in session memory to explain why work stopped.</li>
         </ul>

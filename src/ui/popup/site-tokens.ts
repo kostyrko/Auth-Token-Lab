@@ -33,11 +33,13 @@ const storeNames: Record<SiteStore, string> = {
   local: "Local storage",
   session: "Session storage",
   cookie: "Cookie",
+  indexeddb: "IndexedDB",
 };
 const reach: Record<SiteStore, string> = {
   local: "Every open tab of this site uses this value.",
   session: "Only this tab uses this value.",
   cookie: "Every open tab of this site uses this cookie, and the browser sends it to the server.",
+  indexeddb: "This entry can only be read here.",
 };
 const problems: Partial<Record<SiteResult, string>> = {
   changed: "The app changed this entry in the meantime. Nothing was changed. Check it again.",
@@ -60,7 +62,8 @@ function explain() {
     "Only this tab and this site. Cookies need Chrome’s permission, because the server may hide them from the page.",
     "The extension keeps results and undo data in Chrome’s session memory. Confirmed edits change the site’s own storage or cookies and can persist. The site may send the new value to its servers.",
     "A change can sign you out. Use Undo before Finish, Clear session or closing the tab. Undo expires after an hour of inactivity or if the app changes the entry.",
-    "It can’t see tokens in IndexedDB, in the page’s own memory, or in cookies split by site (partitioned).",
+    "Tokens in IndexedDB, where Firebase and similar sign-in libraries keep them, can be read and copied here but not changed. Large databases are read in part.",
+    "It can’t see tokens in the page’s own memory. Partitioned cookies need Chrome 119 or later.",
   ])
     list.append(el("li", text));
   details.append(el("summary", "What this reads and changes"), list);
@@ -326,7 +329,7 @@ export function createSiteTokens(page: {
       } else if (raw !== undefined)
         node.append(el("p", "This value isn’t a single token, so it can’t be shown.", "small"));
       if (entry.cookie) {
-        const { domain, path, httpOnly, secure, expires } = entry.cookie;
+        const { domain, path, httpOnly, secure, expires, partitioned } = entry.cookie;
         node.append(
           el(
             "p",
@@ -337,12 +340,23 @@ export function createSiteTokens(page: {
               expires === null
                 ? "Ends when the browser closes"
                 : `Cookie expires ${utc(Math.floor(expires))}`,
-            ].join(" · "),
+              partitioned ? "Partitioned, for this site as the page you open" : "",
+            ]
+              .filter(Boolean)
+              .join(" · "),
             "small muted",
           ),
         );
       }
-      node.append(changeForm(site, entry, token));
+      if (entry.store === "indexeddb")
+        node.append(
+          el(
+            "p",
+            "Read only. To test how the app reacts without it, sign out or clear the site’s data in Chrome.",
+            "small muted",
+          ),
+        );
+      else node.append(changeForm(site, entry, token));
     });
     return node;
   }
@@ -435,11 +449,17 @@ export function createSiteTokens(page: {
       root.append(
         el(
           "p",
-          "No tokens found. Sign in to the QA site first. The app may also keep its token in a cookie or only in memory.",
+          "No tokens found. Sign in to the QA site first. The app may also keep its token in a cookie or only in the page’s memory.",
         ),
       );
     if (site.limited)
-      root.append(el("p", "Only the first 40 entries are listed.", "small warning"));
+      root.append(
+        el(
+          "p",
+          "Some entries may be missing. The list shows up to 40, and large databases are read in part.",
+          "small warning",
+        ),
+      );
     if (!site.cookies) {
       const box = el("div", "", "stack latest-hosts");
       box.append(
@@ -451,7 +471,7 @@ export function createSiteTokens(page: {
         btn("Include cookies", () => {
           void allowCookies(site.origin).then((allowed) => {
             if (allowed) void act(refindTokens);
-            else ui?.notify("Not allowed. Local and session storage still work.");
+            else ui?.notify("Not allowed. Browser storage still works.");
           });
         }),
       );

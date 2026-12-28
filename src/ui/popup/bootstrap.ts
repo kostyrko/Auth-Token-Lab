@@ -26,6 +26,7 @@ const main = find("main");
 const nav = find("nav");
 const mode = find("#mode");
 const notice = find("#notice");
+const power = find<HTMLButtonElement>("#power");
 const dialog = find<HTMLDialogElement>("#confirm");
 const guide = find<HTMLDialogElement>("#guide");
 const tutorialExample = location.hash === "#example";
@@ -150,17 +151,48 @@ const ui: UI = {
 
 // Names only. The tester can always see which site and API the next action is about.
 function showApi() {
-  const parts = ui.demo ? [] : [services.site(), ui.api?.name].filter(Boolean);
+  const site = services.site();
+  const name = ui.api?.name;
+  // An API named by its address already starts with the site.
+  const parts = ui.demo ? [] : [name?.startsWith(`${site}/`) ? "" : site, name].filter(Boolean);
   const line = find("#target");
   line.hidden = !parts.length;
   const text = parts.join(" · ");
   if (line.textContent !== text) line.textContent = text;
 }
 
+// Always above the tabs, so the tester can see and end token reading from any view.
+function showPower() {
+  const { on, ready, label, detail } = ui.demo
+    ? { on: false, ready: false, label: "Off", detail: "Demo uses built-in examples only." }
+    : latest.power();
+  power.setAttribute("aria-checked", String(on));
+  power.disabled = !ready;
+  for (const [selector, text] of [
+    [".power-state", label],
+    ["#power-detail", detail],
+  ] as const) {
+    const node = find(selector);
+    if (node.textContent !== text) node.textContent = text;
+  }
+}
+let switching = false;
+power.onclick = async () => {
+  if (switching) return;
+  switching = true;
+  try {
+    await latest.toggle();
+  } finally {
+    switching = false;
+  }
+};
+
 const latest: ReturnType<typeof createLatestTokens> = createLatestTokens({
   target: () => services.target(),
   refresh: () => void services.refresh(),
   followReload: () => services.followReload(),
+  scanning: () => services.workspaceSource() === "scanning",
+  changed: showPower,
   standalone,
 });
 const siteTokens = createSiteTokens({
@@ -173,6 +205,7 @@ const services = createServices(
   ui,
   () => {
     if (view === "Tokens" || view === "Storage" || view === "Site") render();
+    else showPower();
   },
   () => {
     const result = view === "Storage" ? observation : undefined;
@@ -343,7 +376,7 @@ function settings() {
     el("p", `API detection · ${services.state()}`),
     el(
       "p",
-      "Refresh APIs counts recent requests. QA site checks can show response codes for the selected API. Neither reads headers or cookies. Latest token per API reads the Authorization header, only on a tab you enable. Storage can find tokens the site saved, and change one after you confirm. Cookies, the copy shortcut and automatic copy need a Chrome permission that you allow when you first use them.",
+      "Refresh APIs counts recent requests and shows the host and start of each address, without IDs. QA site checks can show response codes for the selected API. Neither reads headers or cookies. The Token reading switch reads the Authorization header, only on a tab you enable. Storage can find tokens the site saved, and change one after you confirm. Tokens in IndexedDB are read only. Cookies, the copy shortcut and automatic copy need a Chrome permission that you allow when you first use them.",
       "small",
     ),
     btn("Back to tokens", () => go("Tokens")),
@@ -365,6 +398,7 @@ function render() {
           ? "Manual workspace"
           : `Current tab · Session ${serial}`;
   showApi();
+  showPower();
   nav.replaceChildren();
   const views: View[] = ["Tokens", ...(Object.keys(panels) as View[])];
   for (const item of views) {

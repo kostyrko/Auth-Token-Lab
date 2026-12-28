@@ -24,6 +24,11 @@
       </svg>
     </button>
   </header>
+  <button id="power" type="button" role="switch" aria-checked="false" aria-labelledby="power-title" aria-describedby="power-detail" disabled>
+    <span class="power-text"><strong id="power-title">Token reading</strong><span id="power-detail"></span></span>
+    <span class="power-state" aria-hidden="true"></span>
+    <span class="power-track" aria-hidden="true"></span>
+  </button>
   <nav aria-label="Workspace"></nav>
   <div id="notice" role="status" aria-live="polite"></div>
   <main tabindex="-1"></main>
@@ -44,12 +49,12 @@
       <button id="close-guide" type="button" autofocus>Close</button>
     </div>
     <h3>Latest token per API</h3>
-    <p>In Tokens, choose Enable on this tab. Use your QA site, then pick an API to see the last Bearer token the app sent. Reading continues when this popup closes. Stop reading clears captured tokens.</p>
+    <p>Turn on the Token reading switch at the top. Use your QA site, then pick an API in Tokens to see the last Bearer token the app sent. Reading continues when this popup closes. Turning the switch off clears captured tokens.</p>
     <h3>Test this tab</h3>
     <p>Open a Separate window first. In Tokens → Test this tab, choose an API and save a QA token your team supplied. The assignment stays in this window and leaves the app’s requests unchanged. Stop testing clears your assignments.</p>
     <p>After saving lets you copy on each save for one API. Keep my last 10 test tokens lets you revisit earlier saves in this window. Both options start off. Clipboard copies can outlast the session.</p>
     <h3>Tokens saved by this site</h3>
-    <p>In Storage, choose Find tokens. Include cookies asks for permission. Confirmed edits change the site and can persist. Use a test account and choose Undo before Finish.</p>
+    <p>In Storage, choose Find tokens. Include cookies asks for permission. Tokens in IndexedDB are listed for reading only. Confirmed edits change the site and can persist. Use a test account and choose Undo before Finish.</p>
     <h3>Test a missing entry</h3>
     <p>In Storage, preview the key by name. Remove entry deletes it without an undo and may sign you out. Try the same action again and record what happens.</p>
     <h3>Run a QA site check</h3>

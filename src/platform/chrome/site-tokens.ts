@@ -1,7 +1,8 @@
 import { hostPattern } from "./capture";
 import type { Target } from "./gate";
 
-export type SiteStore = "local" | "session" | "cookie";
+/** Entries in "indexeddb" can be read, never changed. */
+export type SiteStore = "local" | "session" | "cookie" | "indexeddb";
 export type SiteEntry = {
   id: string;
   store: SiteStore;
@@ -17,6 +18,8 @@ export type SiteEntry = {
     httpOnly: boolean;
     secure: boolean;
     expires: number | null;
+    /** Kept apart for each site that embeds this one. */
+    partitioned: boolean;
   };
 };
 export type SiteChange = {

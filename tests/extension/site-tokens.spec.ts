@@ -2,7 +2,7 @@ import { cpSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, expect, type Page } from "@playwright/test";
-import { action, scenarioTest } from "../scenario-runner";
+import { action, powerSwitch, scenarioTest } from "../scenario-runner";
 import { callApi, openLinkedWindow, openToolbar, sampleJwt, startSite } from "./qa-tab";
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -166,6 +166,80 @@ test("a token can be added by name, survives a reload and is undone afterwards",
   await expect(action(view, "Find tokens")).toBeVisible();
 });
 
+test("tokens in IndexedDB are listed and read, and nothing there changes", async ({ qa }) => {
+  const { site, view, origin } = qa;
+  const saved = jwt("firebase");
+  // The shape Firebase uses, next to values that are not tokens and a key that can't be used.
+  await site.evaluate(async (saved) => {
+    const open = (name: string, version: number, store: string, keyPath?: string) =>
+      new Promise<IDBDatabase>((resolve, reject) => {
+        const work = indexedDB.open(name, version);
+        work.onupgradeneeded = () =>
+          work.result.createObjectStore(store, keyPath ? { keyPath } : {});
+        work.onsuccess = () => resolve(work.result);
+        work.onerror = () => reject(work.error);
+      });
+    const auth = await open("firebaseLocalStorageDb", 3, "firebaseLocalStorage", "fbase_key");
+    const cache = await open("cache", 1, "items");
+    const put = auth.transaction("firebaseLocalStorage", "readwrite");
+    put.objectStore("firebaseLocalStorage").put({
+      fbase_key: "authUser",
+      value: {
+        email: "PERSON_MARKER",
+        stsTokenManager: { accessToken: saved, expirationTime: 1800000000000 },
+      },
+    });
+    await new Promise((resolve) => {
+      put.oncomplete = resolve;
+    });
+    const more = cache.transaction("items", "readwrite");
+    const items = more.objectStore("items");
+    items.put(new Date(0), 1);
+    items.put({ title: "Not a token" }, 2);
+    items.put(JSON.stringify({ session: { refresh_token: "TEST_REFRESH" } }), 3);
+    items.put({ access_token: "TEST_HIDDEN" }, [1, 2]);
+    await new Promise((resolve) => {
+      more.oncomplete = resolve;
+    });
+    auth.close();
+  }, saved);
+  await powerSwitch(view).click();
+  await expect(view.getByText("Waiting for a request.")).toBeVisible();
+  await callApi(site, `${origin}/api/web/a`, `Bearer ${saved}`);
+  await action(view, "Storage").click();
+  await action(view, "Find tokens").click();
+  const firebase =
+    "firebaseLocalStorageDb › firebaseLocalStorage › authUser › value › stsTokenManager › accessToken";
+  await expect(card(view).locator(".latest-api .token-selector")).toHaveText([
+    "cache › items › 3 › session › refresh_token",
+    firebase,
+  ]);
+  await expect(entry(view, firebase)).toContainText("IndexedDB · Sent to Web API");
+  await expect(card(view)).not.toContainText(/PERSON_MARKER|TEST_/);
+  await action(view, firebase).click();
+  await expect(card(view).getByText("JWT claims", { exact: true })).toBeVisible();
+  await expect(card(view)).toContainText("Read only.");
+  await expect(card(view).getByText("Replace or remove", { exact: true })).toHaveCount(0);
+  // The worker refuses a change too, whatever a view asks for.
+  const refused = await view.evaluate(async () => {
+    const { site } = await chrome.storage.session.get("site");
+    const { entries } = site as { entries: { id: string; store: string }[] };
+    const id = entries.find((item) => item.store === "indexeddb")?.id;
+    return chrome.runtime.sendMessage(["site-remove", id]);
+  });
+  expect(refused).toMatchObject({ result: "failed", changes: [] });
+  // The app can still upgrade its databases, and the search created none.
+  const after = await site.evaluate(async () => {
+    const version = await new Promise((resolve, reject) => {
+      const work = indexedDB.open("firebaseLocalStorageDb", 4);
+      work.onsuccess = () => resolve(work.result.version);
+      work.onblocked = reject;
+    });
+    return { version, names: (await indexedDB.databases()).map(({ name }) => name).sort() };
+  });
+  expect(after).toEqual({ version: 4, names: ["cache", "firebaseLocalStorageDb"] });
+});
+
 // Automation can't answer Chrome's permission prompt. This profile accepted it in an earlier
 // run of a manifest copy. Afterwards the shipped package runs unchanged. Chrome gives back
 // "cookies" without a new prompt, so its real button is tested. Turning the shortcut on is not.
@@ -190,7 +264,8 @@ test("cookies and the copy shortcut use their optional permissions and return th
     JSON.stringify({
       ...rest,
       permissions: [...manifest.permissions, ...optional_permissions],
-      host_permissions: ["http://127.0.0.1/*"],
+      // Partitioned cookies are always Secure, so Chrome checks them against https.
+      host_permissions: ["http://127.0.0.1/*", "https://127.0.0.1/*"],
     }),
   );
   await (await launch()).context.close();
@@ -249,12 +324,57 @@ test("cookies and the copy shortcut use their optional permissions and return th
     // Ending token reading must not take away the access that this undo needs.
     await action(view, "Tokens").click();
     await action(view, "Enable on this tab").click();
-    await action(view, "Stop reading").click();
+    await powerSwitch(view).click();
     await expect(action(view, "Enable on this tab")).toBeVisible();
     await action(view, "Storage").click();
     await action(view, "Undo the change to qa_session").click();
     await expect(card(view).getByRole("region", { name: "Your changes" })).toHaveCount(0);
     expect(await cookies()).toEqual(before);
+
+    // A partitioned cookie can share its name with an ordinary one. Only the chosen one changes.
+    const partitionKey = { topLevelSite: "http://127.0.0.1" };
+    const partitioned = () =>
+      worker.evaluate(async (partitionKey) => {
+        const found = await chrome.cookies.getAll({ domain: "127.0.0.1", partitionKey });
+        return found.filter((item) => item.partitionKey).map(({ name, value }) => [name, value]);
+      }, partitionKey);
+    await worker.evaluate(
+      async ([own, elsewhere]) => {
+        const cookie = {
+          url: "https://127.0.0.1/",
+          secure: true,
+          sameSite: "no_restriction" as const,
+        };
+        await chrome.cookies.set({
+          ...cookie,
+          name: "chips_token",
+          value: "TEST_CHIPS",
+          partitionKey: own,
+        });
+        await chrome.cookies.set({
+          ...cookie,
+          name: "embed_token",
+          value: "TEST_EMBED",
+          partitionKey: elsewhere,
+        });
+      },
+      [partitionKey, { topLevelSite: "https://other.example" }] as const,
+    );
+    expect(await partitioned()).toEqual([["chips_token", "TEST_CHIPS"]]);
+    await action(view, "Find again").click();
+    await expect(card(view).locator(".latest-api .token-selector")).toContainText(["chips_token"]);
+    await expect(card(view)).not.toContainText("embed_token");
+    await action(view, "chips_token").click();
+    await expect(card(view)).toContainText("Partitioned, for this site as the page you open");
+    await change(view, "Paste a token", "Replace token", "TEST_CHIPS_NEW");
+    await expect(card(view)).toContainText("Replaced · Cookie · chips_token");
+    expect(await partitioned()).toEqual([["chips_token", "TEST_CHIPS_NEW"]]);
+    await action(view, "Undo the change to chips_token").click();
+    await expect(card(view).getByRole("region", { name: "Your changes" })).toHaveCount(0);
+    expect(await partitioned()).toEqual([["chips_token", "TEST_CHIPS"]]);
+    await change(view, "Remove this entry", "Remove token");
+    await expect(card(view)).toContainText("Removed · Cookie · chips_token");
+    expect(await partitioned()).toEqual([]);
     await action(view, "Finish").click();
     await expect.poll(granted).toMatchObject({ origins: [] });
     expect((await granted()).permissions).not.toContain("cookies");

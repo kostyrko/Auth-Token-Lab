@@ -64,7 +64,7 @@ export async function captureScreens(output: string) {
       await expect(site.locator("h1")).toHaveText("QA app");
       await openToolbar(app, site);
       await popupClick(app, "Enable on this tab");
-      await expect.poll(() => popupTexts(app, ".latest-tokens .badge")).toEqual(["On"]);
+      await expect.poll(() => popupTexts(app, "#power .power-state")).toEqual(["On"]);
 
       const now = Math.floor(Date.now() / 1000);
       const reports = sampleJwt({

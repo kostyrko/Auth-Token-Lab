@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 export async function checkGuideTopics(page: Page) {
   const tasks = [
-    ["latest", "Latest token per API", "Enable on this tab", "Stop reading"],
+    ["latest", "Latest token per API", "Enable on this tab", "Token reading"],
     ["tab", "Test this tab", "Save token", "Stop testing"],
     ["saved", "Tokens saved by this site", "Find tokens", "Finish"],
   ] as const;

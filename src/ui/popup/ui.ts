@@ -21,8 +21,10 @@ export type Service = {
   last?: number;
   /** The tester chose this name. */
   renamed?: boolean;
-  /** Matches a captured API to a detected one. Known only while token capture is on. */
+  /** Matches a captured API to a detected one. Detected APIs only. */
   key?: string;
+  /** Host and start of the path, without IDs. Shown in this view only, never exported. */
+  address?: string;
 };
 /** The API the tester is working on. Kept across views. Never exported. */
 export type SelectedApi = { name: string; id?: string; key?: string };

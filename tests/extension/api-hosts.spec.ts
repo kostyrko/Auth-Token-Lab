@@ -36,7 +36,7 @@ test("an allowed API host is read, another one is named, and Stop returns the ac
     await callApi(site, `${fixture.other.replace("localhost", "blocked.localhost")}/api/reports/a`);
     await openToolbar(app, site);
     await popupClick(app, "Enable on this tab");
-    await expect.poll(() => popupTexts(app, ".latest-tokens .badge")).toEqual(["On"]);
+    await expect.poll(() => popupTexts(app, "#power .power-state")).toEqual(["On"]);
     const value = sampleJwt({ aud: "reports" });
     await callApi(site, `${fixture.other}/api/reports/run`, `Bearer ${value}`);
     await expect

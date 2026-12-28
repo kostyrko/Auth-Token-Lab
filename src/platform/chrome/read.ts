@@ -17,8 +17,10 @@ export type Reading = {
     version: "v1" | "v2" | "";
     ordinal: number;
     count: number;
-    /** Only while token capture is on. Scheme, host and port, never a path. */
-    origin?: string;
+    /** Scheme, host and port. */
+    origin: string;
+    /** Start of the path, up to the first word that names a service. IDs read "{id}". */
+    path: string;
     /** Start of the most recent request in milliseconds since the epoch. */
     last: number;
   }[];
@@ -30,8 +32,6 @@ export type RequestKey = {
   attempt: number;
   stop?: boolean;
   workspace?: boolean;
-  /** Set only after the tester enables token capture on this tab. */
-  origins?: boolean;
   check?: CheckRequest;
 };
 
@@ -86,6 +86,20 @@ export function readResources(key: RequestKey): Reading | null {
     const pending = request?.action === "finish" ? old?.markers.get(request.id) : undefined;
     const matches: PerformanceResourceTiming[] = [];
     const recent = buffer.slice(-500);
+    // The same rules as addressPath in public/capture.js. Keep the first word that names a
+    // service, with a prefix such as /api/v2. Never return a query, a number or an e-mail address.
+    const addressPath = (pathname: string) => {
+      const parts: string[] = [];
+      for (const part of pathname.split("/").filter(Boolean).slice(0, 6)) {
+        const prefix = /^(?:apis?|rest|gateway|services?|v\d{1,2}(?:\.\d{1,2})?)$/i.test(part);
+        const plain =
+          prefix || (part.length <= 24 && /^(?:oauth2|[a-z]+(?:[-_][a-z]+){0,3})$/i.test(part));
+        parts.push(plain ? part.toLowerCase() : "{id}");
+        if (plain && !prefix) break;
+      }
+      while (parts.length > 1 && parts.at(-1) === "{id}") parts.pop();
+      return parts.map((part) => `/${part}`).join("");
+    };
     type Group = Reading["groups"][number];
     const grouped = new Map<string, Group>();
     for (const resource of recent) {
@@ -113,7 +127,8 @@ export function readResources(key: RequestKey): Reading | null {
               ? "Reports"
               : "Candidate";
       const version = match?.[1] === "v1" ? "v1" : match?.[1] === "v2" ? "v2" : "";
-      const identity = `${url.origin}|${rule}|${version}`;
+      const path = addressPath(url.pathname);
+      const identity = `${url.origin}|${rule}|${version}|${path}`;
       if (
         pending &&
         resource.startTime > pending.start &&
@@ -127,7 +142,8 @@ export function readResources(key: RequestKey): Reading | null {
         version,
         ordinal: 0,
         count: 0,
-        ...(key.origins ? { origin: url.origin } : {}),
+        origin: url.origin,
+        path,
         last: 0,
       };
       group.count++;
@@ -249,6 +265,16 @@ function bounded(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 500;
 }
 
+// Accept only what addressPath can produce, even if the page context returns something else.
+function plainPath(value: unknown, rule: unknown, version: unknown) {
+  if (typeof value !== "string" || value.length > 160) return false;
+  if (rule !== "Candidate")
+    return value === `/api/${version ? `${version}/` : ""}${String(rule).toLowerCase()}`;
+  return /^(?:\/(?:\{id\}|oauth2|v\d{1,2}(?:\.\d{1,2})?|[a-z]+(?:[-_][a-z]+){0,3})){0,6}$/.test(
+    value,
+  );
+}
+
 // Reject paths, parameters and credentials even if the page context returns them.
 function plainOrigin(value: unknown) {
   if (typeof value !== "string" || value.length > 280) return false;
@@ -297,11 +323,7 @@ function validCheck(value: unknown, request: CheckRequest, groupCount: number, p
 }
 
 /** Validate the exact transport shape before displaying, binding or logging a result. */
-export function isReading(
-  value: unknown,
-  request?: CheckRequest,
-  origins = false,
-): value is Reading {
+export function isReading(value: unknown, request?: CheckRequest): value is Reading {
   try {
     const keys = ["epoch", "partial", "groups"];
     if (request !== undefined) {
@@ -326,21 +348,11 @@ export function isReading(
       const slot = Object.getOwnPropertyDescriptor(groups, i);
       if (!slot?.enumerable || !("value" in slot)) return false;
       const group: unknown = slot.value;
-      if (
-        !fields(group, [
-          "id",
-          "rule",
-          "version",
-          "ordinal",
-          "count",
-          "last",
-          ...(origins ? ["origin"] : []),
-        ])
-      )
+      if (!fields(group, ["id", "rule", "version", "ordinal", "count", "last", "origin", "path"]))
         return false;
-      const { id, rule, version, ordinal, count, origin, last } = group;
+      const { id, rule, version, ordinal, count, origin, path, last } = group;
       if (typeof last !== "number" || !Number.isSafeInteger(last) || last < 0) return false;
-      if (origins && !plainOrigin(origin)) return false;
+      if (!plainOrigin(origin) || !plainPath(path, rule, version)) return false;
       if (
         !opaqueId(id) ||
         ids.has(id) ||

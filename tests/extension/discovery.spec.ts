@@ -26,6 +26,8 @@ test("QA-02 offline package projects A5 and replaces with A6 twice", async ({ ap
                 last: 5,
                 rule,
                 version: "",
+                origin: "https://site.test",
+                path: `/api/${rule.toLowerCase()}`,
                 count: index !== 0 ? 1 : count === 1 ? 2 : 3,
               })),
             },

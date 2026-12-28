@@ -20,11 +20,7 @@ async function execute(target: Target, key: RequestKey) {
     throw new Error("Missing frame");
   return frame.result;
 }
-export function createDiscovery(
-  onLoss: () => void,
-  source?: Target,
-  withOrigins: () => boolean = () => false,
-) {
+export function createDiscovery(onLoss: () => void, source?: Target) {
   const gate = createGate(onLoss, undefined, source);
   const unwatch = gate.watch();
   const key = {
@@ -44,7 +40,6 @@ export function createDiscovery(
         request = { id: check.id, action: check.action };
       }
       const input: RequestKey = { ...key, attempt };
-      if (withOrigins()) input.origins = true;
       if (
         request &&
         visible.has(request.id) &&
@@ -52,7 +47,7 @@ export function createDiscovery(
       )
         input.check = request;
       const result = await execute(target, input);
-      if (!isReading(result, input.check, input.origins)) throw new Error("Invalid snapshot");
+      if (!isReading(result, input.check)) throw new Error("Invalid snapshot");
       if (request && !input.check) {
         const lost: Reading = {
           ...result,

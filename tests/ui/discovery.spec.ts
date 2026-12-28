@@ -34,8 +34,19 @@ async function install(page: Page, mode = "ok") {
             count: reads === 1 ? 2 : 3,
             rule: "Web",
             version: "",
+            origin: "https://site.test",
+            path: "/api/web",
           },
-          { id: "2".repeat(32), ordinal: 2, last: 5, count: 1, rule: "Management", version: "" },
+          {
+            id: "2".repeat(32),
+            ordinal: 2,
+            last: 5,
+            count: 1,
+            rule: "Management",
+            version: "",
+            origin: "https://site.test",
+            path: "/api/management",
+          },
         ];
         if (reads > 1) groups.reverse();
         return [
