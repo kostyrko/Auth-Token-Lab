@@ -55,6 +55,8 @@ export const guideOpened = (context: BrowserContext) =>
 export function action(page: Page, name: string) {
   return page.getByRole("button", { name, exact: true });
 }
+/** The on/off switch for token reading above the tabs. */
+export const powerSwitch = (page: Page) => page.getByRole("switch", { name: "Token reading" });
 export async function readScenario(page: Page) {
   return JSON.parse(await page.getByTestId("simulation-json").innerText());
 }

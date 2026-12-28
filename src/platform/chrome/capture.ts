@@ -1,15 +1,11 @@
+import type { ApiGroup } from "../../domain/api-address";
 import type { Call } from "../../domain/curl";
 import type { Target } from "./gate";
 
-export type CapturedApi = {
+export type CapturedApi = ApiGroup & {
   id: string;
   ordinal: number;
-  origin: string;
   host: string;
-  rule: "Web" | "Management" | "Reports" | "Candidate";
-  version: string;
-  /** A short word from the path. Empty when the path could identify an account. */
-  path: string;
   count: number;
   last: number;
   token: string | null;

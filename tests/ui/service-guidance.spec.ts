@@ -3,7 +3,7 @@ import { action, scenarioTest as test } from "../scenario-runner";
 
 test("service guidance opens from the keyboard and explains manual assignment", async ({ app }) => {
   const list = app.locator("#api-list");
-  await expect(list.getByText(/request metadata only/)).toBeVisible();
+  await expect(list.getByText(/never collects tokens/)).toBeVisible();
   const help = list.locator("details").filter({ hasText: "How detection works" });
   const summary = help.locator("summary");
   const candidate = help.getByText("Candidate", { exact: true });

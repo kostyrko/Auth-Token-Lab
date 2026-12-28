@@ -392,10 +392,10 @@ function safeGuide(html: string) {
 // Recheck each file in public before updating its SHA-256 (LF line endings).
 export const workerHashes = {
   "install.js": "857f0deb9a0c6f7a44b05f1ea3d587cd8b7d87dc999d06c2014b69a2d7133272",
-  "site-tokens.js": "c5cf973a71663934b8a90fe5a575df4421b7727156838a889cdfb1ab5d4423e9",
+  "site-tokens.js": "630abcc2e3f8f67bdae8f144c82e10e79556f5460e81a8b8b415c42f9701cf1a",
   "copy.html": "32c428448258182f0ca86566a62d9d1d94a5ec4f405a0f6e7c85de3d56747bd4",
   "copy.js": "e1548c45929d631d64bf408ffecd355d788b872a573f41eaa179a0ac33880a20",
-  "capture.js": "a3c14bd42f3fe1acf1cbc6d65ff9a7e17520bf240bad574b4c6f8b8294b55bcc",
+  "capture.js": "a66ee1460d3f4b3f91ac9222530dbed4ac7173962ad0727c27550a1ccedfdcea",
 };
 
 function localStyles(css: string) {

@@ -21,15 +21,15 @@ the app's own requests in one tab. It keeps the newest one for each API.
 
 1. [Install the extension](#install) in a test profile. Sign in to your
    approved QA site with a test account and click the flask.
-2. In **Tokens**, under **Latest token per API**, check the site name and
-   choose **Enable on this tab**. The toolbar icon shows **ON**.
+2. Check the site name at the top and turn on the **Token reading** switch
+   below it. The switch is there in every view. The toolbar icon shows **ON**.
 3. Use the app, then reopen the extension. The popup closes when you click
    the page, but reading continues. If no API appears, reload the page once.
 4. Choose an API. Use **Copy token**, **Copy with Bearer** or **JWT
    claims**. The token can stay masked.
 5. After the app gets a new token, choose **What changed since the last
    token?** or open **Recent token changes** for the last ten changes.
-6. Choose **Stop reading** when you finish. This clears the tokens.
+6. Turn **Token reading** off when you finish. This clears the tokens.
 
 **More on the same card**
 
@@ -47,7 +47,7 @@ the app's own requests in one tab. It keeps the newest one for each API.
   Each new token the app sends there then goes to your clipboard, even when
   the extension window is closed. A repeat of the same token isn't copied.
   It replaces whatever you copied before. The icon shows **COPY** while it is
-  on. It ends when you turn it off or stop reading. It waits during a pause.
+  on. It ends when you turn it off or turn off token reading. It waits during a pause.
 
 | You see                                           | What it means                                                                                        |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -60,7 +60,7 @@ the app's own requests in one tab. It keeps the newest one for each API.
 on. It doesn't prove that the server accepted it. The extension can't see
 tokens in cookies, WebSocket messages, embedded pages from another site or
 requests made by the site's own service worker. It lists up to 20 APIs.
-Captured tokens stay in Chrome's session memory until you stop reading,
+Captured tokens stay in Chrome's session memory until you turn reading off,
 clear the session, close the tab or exit Chrome. With host access the session
 can wait through sign-in. The next capture event or interaction checks for
 an hour of inactivity. Clipboard copies and confirmed site changes can persist.
@@ -88,13 +88,17 @@ to check it. Replace a good token with a bad one and you see both reactions.
 **These changes are real and can sign you out.** Use a test account. Undo
 works until the app changes the same entry, you choose **Finish** or close
 the tab, or an hour passes without opening the extension. The extension
-can't see tokens in IndexedDB, in the page's memory or in partitioned cookies.
+can't see tokens in the page's memory. Partitioned cookies need Chrome 119 or later.
 **Open or add an entry by name** opens any other entry or adds a new one.
+
+**IndexedDB is read only.** Firebase and similar sign-in libraries keep their
+tokens there. You can read, compare and copy them, but not change them. The
+search covers up to 20 databases and 200 records in each store.
 
 ## Run a check on your QA site
 
 [Install the extension](#install) in a test profile. Check the version in the footer.
-This page describes **v0.7.1**. See the [privacy policy](site/privacy.html)
+This page describes **v0.8.0**. See the [privacy policy](site/privacy.html)
 for what the extension reads, changes and retains.
 Pick a repeatable action on an authorized QA page that stays open, such as
 previewing a test report. Ask your team what the role should be allowed
@@ -283,10 +287,14 @@ connection to the original page clears the list and copy settings.
 ### Read the API list
 
 - **Unassigned** means you haven't linked a token. The user may be signed in.
-- **Candidate** groups unfamiliar request paths by origin. One label may cover
-  multiple services. Use **Rename** when you can identify the service.
+- **Candidate** is an API shown by its address, such as `example.com/orders`.
+  The address stops at the first word that names the service, so `/orders/7` and
+  `/orders/8/items` share one row. `{id}` hides a number or private value, and
+  everything after `?` is left out. A name in plain letters can still appear, so
+  check before you share a screenshot. Use **Rename** to give it your own name.
 - **Known prefix** means a path matched a naming rule such as `/api/reports`.
-  Web, Management and Reports can appear separately on the same host.
+  Web, Management and Reports can appear separately on the same host. The
+  address stays visible below the name.
 - **No APIs** can mean the page has not made a request yet. Use a feature and
   try **Refresh APIs**. The scan considers fetch and XHR requests among the
   last 500 resource entries in the main page and shows up to 20 groups.
@@ -436,7 +444,7 @@ assignments stay available. System clipboard copies remain.
 **Clear session** also discards samples, mappings, captured tokens and
 storage undo data. Closing the popup discards its manual assignments.
 **Latest token per API** and **Tokens saved by this site** can stay active.
-Choose **Stop reading** to end capture. Use **Undo** before **Finish** in
+Turn off **Token reading** to end capture. Use **Undo** before **Finish** in
 Storage if you want to reverse a change. Clearing data never rolls back edits.
 
 An isolated mapping of service IDs contains no tokens. It may remain in

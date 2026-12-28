@@ -1,3 +1,4 @@
+import { apiAddress, apiKey, apiLabel } from "../../domain/api-address";
 import { createDiscovery } from "../../platform/chrome/discovery";
 import { relink, type Target } from "../../platform/chrome/gate";
 import type { CheckRequest, Reading } from "../../platform/chrome/read";
@@ -5,7 +6,8 @@ import { agoText } from "./latest-tokens";
 import { btn, el, type Service, type UI } from "./ui";
 
 const guidance = {
-  Candidate: "A possible API. Unrecognized paths from the same origin share this label.",
+  Candidate:
+    "A possible API, shown by its address. {id} stands for a number or private value. Requests under the same address share one row.",
   "Known prefix": "A request path matched a naming rule. Check the suggested service name.",
   "Refresh APIs": "Rescan the original tab’s recent requests without renewing any tokens.",
   Pause: "Keep the last list and pause scans and assignments. The token clock keeps running.",
@@ -27,15 +29,6 @@ function detectionHelp() {
   return help;
 }
 
-function label(group: Reading["groups"][number], groups: Reading["groups"]) {
-  const { rule, version, ordinal } = group;
-  if (rule === "Candidate") return `API ${ordinal}`;
-  const duplicate = groups.some(
-    (g) => g.id !== group.id && g.rule === rule && g.version === version,
-  );
-  return [rule, "API", version, duplicate ? `#${ordinal}` : ""].filter(Boolean).join(" ");
-}
-
 export function createServices(
   ui: UI,
   update: () => void,
@@ -45,7 +38,7 @@ export function createServices(
   standalone = false,
   source?: Target,
   hasTestSettings: () => boolean = () => false,
-  capture: { active: () => boolean; stop: () => void } = { active: () => false, stop: () => {} },
+  capture: { stop: () => void } = { stop: () => {} },
 ) {
   const manualOnly = standalone && !source;
   let discovery: ReturnType<typeof createDiscovery> | undefined;
@@ -84,13 +77,14 @@ export function createServices(
       ...snapshot.groups.map(
         (group): Service => ({
           id: group.id,
-          name: aliases.get(group.id) ?? label(group, snapshot.groups),
+          name: aliases.get(group.id) ?? apiLabel(group, snapshot.groups),
           confidence: group.rule === "Candidate" ? "Candidate" : "Known prefix",
           source: "Detected",
           count: group.count,
           last: group.last,
           renamed: aliases.has(group.id),
-          ...(group.origin ? { key: `${group.origin}|${group.rule}|${group.version}` } : {}),
+          key: apiKey(group),
+          address: apiAddress(group, snapshot.groups),
         }),
       ),
       ...manual,
@@ -185,7 +179,7 @@ export function createServices(
       update();
       return;
     }
-    discovery = createDiscovery(() => stop(true), link, capture.active);
+    discovery = createDiscovery(() => stop(true), link);
     void read();
   }
   // Only on request, only the same tab, and only if it still shows the same site.
@@ -319,7 +313,7 @@ export function createServices(
         card.append(
           el(
             "p",
-            "This list reads request metadata only and never collects tokens. Only Latest token per API does, once you enable it.",
+            "This list reads request addresses and times and never collects tokens. IDs and everything after ? are left out. Only Token reading does, once you turn it on.",
             "small muted",
           ),
           detectionHelp(),
@@ -360,6 +354,9 @@ export function createServices(
         details.append(rename);
       }
       row.append(top, details);
+      // The address stays visible beside a short or custom name.
+      if (service.address && service.address !== service.name)
+        row.append(el("p", service.address, "api-address"));
       if (service.last !== undefined) {
         const last = el("p", `Last request ${agoText(service.last)}`, "last-activity muted");
         last.title = "Measured at the last scan. Choose Refresh APIs to update it.";

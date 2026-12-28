@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { action, scenarioTest } from "../scenario-runner";
+import { action, powerSwitch, scenarioTest } from "../scenario-runner";
 import {
   callApi,
   openLinkedWindow,
@@ -69,7 +69,12 @@ test("one click on the QA tab shows the latest token for each API", async ({ app
   await callApi(site, `${origin}/api/orders/7`, "Basic TEST_BASIC");
   await expect
     .poll(() => popupTexts(app, ".latest-api .token-selector"))
-    .toEqual(["Web API", "Reports API", "Management API", "/orders"]);
+    .toEqual([
+      "Web API",
+      "Reports API",
+      "Management API",
+      expect.stringMatching(/^127\.0\.0\.1:\d+\/api\/orders$/),
+    ]);
 
   // The choice and tokens follow the tester to the separate window without a new setup.
   const view = await openLinkedWindow(app);
@@ -90,7 +95,7 @@ test("one click on the QA tab shows the latest token for each API", async ({ app
   // Say why there is no token, and never keep another kind of credential.
   await action(view, "Management API").click();
   await expect(view.locator(".latest-detail")).toContainText("no Authorization header");
-  await action(view, "/orders").click();
+  await view.getByRole("button", { name: /\/api\/orders$/ }).click();
   await expect(view.locator(".latest-detail")).toContainText("Only Bearer tokens are kept");
   const stored = await view.evaluate(async () =>
     JSON.stringify(await chrome.storage.session.get()),
@@ -105,7 +110,7 @@ test("a new value becomes the latest and the old one stays comparable", async ({
   const { site, origin } = qa;
   await openToolbar(app, site);
   await popupClick(app, "Enable on this tab");
-  await expect.poll(() => popupTexts(app, ".latest-tokens .badge")).toEqual(["On"]);
+  await expect.poll(() => popupTexts(app, "#power .power-state")).toEqual(["On"]);
   const first = token("web", { roles: ["viewer"] });
   const second = token("web", { roles: ["viewer", "admin"], exp: now() + 7200 });
   await callApi(site, `${origin}/api/web/items`, `Bearer ${first}`);
@@ -143,7 +148,7 @@ test("only the enabled tab is read, through reloads and route changes, until Sto
   const { site, origin } = qa;
   await openToolbar(app, site);
   await popupClick(app, "Enable on this tab");
-  await expect.poll(() => popupTexts(app, ".latest-tokens .badge")).toEqual(["On"]);
+  await expect.poll(() => popupTexts(app, "#power .power-state")).toEqual(["On"]);
   const web = token("web");
   await callApi(site, `${origin}/api/web/items`, `Bearer ${web}`);
   const view = await openLinkedWindow(app);
@@ -190,7 +195,7 @@ test("only the enabled tab is read, through reloads and route changes, until Sto
   await expect(row(view, "Reports API")).toContainText("2 requests");
   await expect(row(view, "Web API")).toContainText("3 requests");
 
-  await action(view, "Stop reading").click();
+  await powerSwitch(view).click();
   await expect(action(view, "Enable on this tab")).toBeVisible();
   await callApi(site, `${origin}/api/web/items`, `Bearer ${web}`);
   expect(await view.evaluate(() => chrome.storage.session.get())).toEqual({ capture: null });
@@ -205,7 +210,7 @@ test("leaving the site or closing the tab clears every token", async ({ app, qa 
   const { site, origin, other } = qa;
   await openToolbar(app, site);
   await popupClick(app, "Enable on this tab");
-  await expect.poll(() => popupTexts(app, ".latest-tokens .badge")).toEqual(["On"]);
+  await expect.poll(() => popupTexts(app, "#power .power-state")).toEqual(["On"]);
   await callApi(site, `${origin}/api/web/items`, `Bearer ${token("web")}`);
   const view = await openLinkedWindow(app);
   await expect(row(view, "Web API")).toContainText("1 request");
@@ -225,7 +230,7 @@ test("a QA check uses the real tokens as evidence and still needs the server for
   const { site, origin } = qa;
   await openToolbar(app, site);
   await popupClick(app, "Enable on this tab");
-  await expect.poll(() => popupTexts(app, ".latest-tokens .badge")).toEqual(["On"]);
+  await expect.poll(() => popupTexts(app, "#power .power-state")).toEqual(["On"]);
   const web = token("web", { exp: now() - 5 });
   const call = async (path: string) => {
     await callApi(site, `${origin}${path}`, `Bearer ${web}`);
@@ -295,7 +300,7 @@ test("the token view fits narrow windows and works by keyboard in both themes", 
   const { site, origin } = qa;
   await openToolbar(app, site);
   await popupClick(app, "Enable on this tab");
-  await expect.poll(() => popupTexts(app, ".latest-tokens .badge")).toEqual(["On"]);
+  await expect.poll(() => popupTexts(app, "#power .power-state")).toEqual(["On"]);
   await callApi(site, `${origin}/api/web/items`, `Bearer ${token("web")}`);
   await callApi(site, `${origin}/api/a-very-long-word/items`, `Bearer ${token("long")}`);
   const view = await openLinkedWindow(app);
@@ -365,4 +370,117 @@ test("get a new token reports what the app really sent, and cURL hides private p
   await expect.poll(copied).toContain(`'Authorization: Bearer ${second}'`);
   expect(await copied()).toContain("/api/reports/8841/run'");
   expect(await copied()).not.toContain("QUERY_MARKER");
+});
+
+test("the switch above the tabs turns token reading on and off from any view", async ({
+  app,
+  qa,
+}) => {
+  const { site, origin } = qa;
+  await callApi(site, `${origin}/api/web/items`);
+  await openToolbar(app, site);
+  const popup = () => popupTexts(app, "#power .power-state");
+  await expect.poll(popup).toEqual(["Off"]);
+  const view = await openLinkedWindow(app);
+  const power = powerSwitch(view);
+  await expect(power).toHaveAttribute("aria-checked", "false");
+  await expect(power).toHaveAccessibleDescription("Turn on to read the tokens this tab sends.");
+  for (const name of [
+    "Storage",
+    "Simulator",
+    "History",
+    "Export",
+    "Compare",
+    "Inject",
+    "Generate tests",
+    "Settings",
+    "Tokens",
+  ]) {
+    await action(view, name).click();
+    await expect(power, name).toBeInViewport({ ratio: 1 });
+    await expect(power, name).toBeEnabled();
+  }
+
+  // On from a view that shows no tokens, by keyboard. The keyboard position stays.
+  await action(view, "Export").click();
+  await power.focus();
+  await view.keyboard.press("Space");
+  await expect(power).toHaveAttribute("aria-checked", "true");
+  await expect(power).toBeFocused();
+  await expect(power).toHaveAccessibleDescription("Turning this off clears captured tokens.");
+  // The popup and the window show the same state.
+  await expect.poll(popup).toEqual(["On"]);
+  await callApi(site, `${origin}/api/web/items`, `Bearer ${token("web")}`);
+  await action(view, "Tokens").click();
+  await expect(row(view, "Web API")).toContainText("1 request");
+  await action(view, "Pause reading").click();
+  await expect(power).toContainText("Paused");
+  await expect(power).toHaveAttribute("aria-checked", "true");
+
+  await action(view, "History").click();
+  await power.click();
+  await expect(power).toHaveAttribute("aria-checked", "false");
+  await expect(view.locator("#notice")).toHaveText(
+    "Token reading is off. Captured tokens were cleared.",
+  );
+  await expect.poll(popup).toEqual(["Off"]);
+  expect(await view.evaluate(() => chrome.storage.session.get("capture"))).toEqual({
+    capture: null,
+  });
+
+  await action(view, "Demo").click();
+  await action(view, "Continue").click();
+  await expect(power).toBeDisabled();
+});
+
+test("APIs are listed by address, without IDs, and stay out of history and exports", async ({
+  app,
+  qa,
+}) => {
+  const { site, origin, other } = qa;
+  const host = new URL(origin).host;
+  for (const path of [
+    "/api/v2/orders/8841?email=QUERY_MARKER",
+    "/api/v2/orders/9000/items",
+    "/api/customers/anna@example.test",
+    "/api/web/items",
+  ])
+    await callApi(site, origin + path);
+  await callApi(site, `${other}/api/orders/7`);
+  await openToolbar(app, site);
+  const view = await openLinkedWindow(app);
+  const rows = view.locator(".api-item");
+  // Different addresses on one site have their own rows.
+  await expect(rows.locator("strong")).toHaveText([
+    `${host}/api/v2/orders`,
+    `${host}/api/customers`,
+    "Web API",
+    `${new URL(other).host}/api/orders`,
+  ]);
+  await expect(rows.first()).toContainText("2 requests");
+  await expect(rows.nth(2).locator(".api-address")).toHaveText(`${host}/api/web`);
+  await expect(view.locator("body")).not.toContainText(/QUERY_MARKER|anna|8841/);
+
+  // A custom name replaces the address in both lists. The address stays below it.
+  await rows.first().getByRole("button", { name: "Rename" }).click();
+  await view.getByLabel("Service alias").fill("Shop orders");
+  await action(view, "Save alias").click();
+  await powerSwitch(view).click();
+  await callApi(site, `${origin}/api/v2/orders/1`, `Bearer ${token("orders")}`);
+  await expect(row(view, "Shop orders").locator(".api-address")).toHaveText(
+    `${host}/api/v2/orders`,
+  );
+  await callApi(site, `${origin}/api/customers/2`, `Bearer ${token("customers")}`);
+  await action(view, `${host}/api/customers`).click();
+  await expect(view.locator("#target")).toHaveText(`${host}/api/customers`);
+  for (const width of [320, 440]) {
+    await view.setViewportSize({ width, height: 600 });
+    expect(await view.locator("main").evaluate((m) => m.scrollWidth <= m.clientWidth)).toBe(true);
+  }
+  for (const name of ["History", "Export", "Generate tests"]) {
+    await action(view, name).click();
+    await expect(view.getByRole("main")).not.toContainText(
+      /127\.0\.0\.1|localhost|customers|orders/,
+    );
+  }
 });

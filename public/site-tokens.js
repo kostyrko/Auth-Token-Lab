@@ -1,5 +1,5 @@
-// Finds the tokens a QA site keeps in local storage, session storage and cookies, and
-// changes one of them when the tester confirms it.
+// Finds the tokens a QA site keeps in local storage, session storage, cookies and IndexedDB.
+// Changes one of them when the tester confirms it. IndexedDB is only ever read.
 //
 // - Works on one tab and one site, chosen by the tester. Any other site is refused.
 // - Finding tokens changes nothing. Only values that look like tokens leave the page.
@@ -7,7 +7,13 @@
 // - Values stay in storage.session, which is memory. Nothing is written to disk or sent.
 // It shares siteOf, opaqueId, isActive, hostChecks and releaseHosts with capture.js.
 const siteKey = "site";
-const siteLimit = { entries: 40, changes: 10, value: 16 * 1024, idle: 60 * 60 * 1000 };
+const siteLimit = {
+  entries: 40,
+  changes: 10,
+  value: 16 * 1024,
+  idle: 60 * 60 * 1000,
+  scan: { databases: 20, records: 200, time: 3000 },
+};
 const tokenName =
   /^(?!.*(?:csrf|xsrf|expir|type|ttl))(?:.*(?:token|jwt|bearer).*|(?:.*[_.:-])?(?:auth|session|sid)(?:[_.:-].*)?)$/i;
 const tokenJwt = /^(?:bearer +)?eyJ[\w-]+\.[\w-]*(?:\.[\w-]*){1,3}$/i;
@@ -112,16 +118,150 @@ function pageStorage(request) {
   }
 }
 
+// Chrome serialises this function alone too. It reads the page's IndexedDB databases, where
+// sign-in libraries such as Firebase keep tokens. Every transaction is read-only.
+async function pageDatabases(request) {
+  if (window.top !== window || location.origin !== request.origin) return { error: "away" };
+  const deadline = Date.now() + request.time;
+  const settled = (work) =>
+    new Promise((resolve, reject) => {
+      work.onsuccess = () => resolve(work.result);
+      work.onerror = () => reject(work.error);
+    });
+  const open = (name) =>
+    new Promise((resolve, reject) => {
+      const work = indexedDB.open(name);
+      let late = false;
+      const timer = setTimeout(() => {
+        late = true;
+        reject(new Error());
+      }, 1000);
+      // A missing database must stay missing. Opening it would otherwise create it.
+      work.onupgradeneeded = () => work.transaction.abort();
+      work.onerror = () => {
+        clearTimeout(timer);
+        reject(work.error);
+      };
+      work.onsuccess = () => {
+        clearTimeout(timer);
+        const db = work.result;
+        // Never hold up the app when it wants to upgrade or delete its database.
+        db.onversionchange = () => db.close();
+        if (late) db.close();
+        else resolve(db);
+      };
+    });
+  const parse = (text) => {
+    if (!/^\s*[{["]/.test(text)) return undefined;
+    try {
+      return JSON.parse(text);
+    } catch {
+      return undefined;
+    }
+  };
+  const plain = (node) =>
+    Array.isArray(node) || [Object.prototype, null].includes(Object.getPrototypeOf(node));
+
+  if (request.action === "read") {
+    let db;
+    try {
+      const { name, store, id } = request.record;
+      db = await open(name);
+      if (!db.objectStoreNames.contains(store)) return { value: null };
+      let node = await settled(db.transaction(store).objectStore(store).get(id));
+      const unwrap = () => {
+        for (let inner = node; typeof inner === "string"; ) {
+          inner = parse(inner);
+          if (inner !== undefined) node = inner;
+        }
+      };
+      for (const part of request.path) {
+        unwrap();
+        if (!node || typeof node !== "object" || !Object.hasOwn(node, part)) return { value: null };
+        node = node[part];
+      }
+      unwrap();
+      return { value: typeof node === "string" ? node : null };
+    } catch {
+      return { value: null };
+    } finally {
+      db?.close();
+    }
+  }
+
+  const [name, jwt, text] = request.patterns.map((source) => new RegExp(source, "i"));
+  const found = [];
+  let limited = false;
+  const walk = (node, path, record, key) => {
+    if (typeof node === "string") {
+      const inner = parse(node);
+      if (inner !== undefined) return walk(inner, path, record, key);
+      const label = path.at(-1) ?? String(record.id);
+      if (node.length > request.limit || !(jwt.test(node) || (name.test(label) && text.test(node))))
+        return;
+      if (found.length < request.entries)
+        found.push({ store: "indexeddb", key, path, record, value: node });
+      else limited = true;
+    } else if (node && typeof node === "object" && plain(node) && path.length < 6) {
+      for (const [part, child] of Object.entries(node))
+        if (part !== "__proto__") walk(child, [...path, part], record, key);
+    }
+  };
+  const databases = await indexedDB.databases().catch(() => []);
+  if (databases.length > request.databases) limited = true;
+  for (const info of databases.slice(0, request.databases)) {
+    if (Date.now() > deadline) {
+      limited = true;
+      break;
+    }
+    let db;
+    try {
+      db = await open(info.name);
+      for (const store of db.objectStoreNames) {
+        let left = request.records;
+        const cursor = db.transaction(store).objectStore(store).openCursor();
+        await new Promise((resolve) => {
+          cursor.onerror = resolve;
+          cursor.onsuccess = () => {
+            const item = cursor.result;
+            if (!item) return resolve();
+            if (!left-- || Date.now() > deadline) {
+              limited = true;
+              return resolve();
+            }
+            const id = item.primaryKey;
+            // Other kinds of key can't be passed on to read the record again.
+            if (typeof id === "string" || Number.isFinite(id))
+              walk(
+                item.value,
+                [],
+                { name: info.name, store, id },
+                [info.name, store, id].join(" › "),
+              );
+            item.continue();
+          };
+        });
+      }
+    } catch {
+      // Blocked, encrypted or removed in the meantime. The other databases still count.
+      limited = true;
+    } finally {
+      db?.close();
+    }
+  }
+  return { found, limited };
+}
+
 async function siteTab() {
   const tab = await chrome.tabs.get(siteWork.tabId).catch(() => null);
   return tab?.url && siteOf(tab.url)?.origin === siteWork.origin ? tab : null;
 }
-async function inPage(request) {
+async function inPage(request, func = pageStorage) {
   const frames = await chrome.scripting
     .executeScript({
       target: { tabId: siteWork.tabId, frameIds: [0] },
       world: "ISOLATED",
-      func: pageStorage,
+      func,
       args: [{ ...request, origin: siteWork.origin }],
     })
     .catch(() => []);
@@ -133,7 +273,32 @@ const cookieAccess = () =>
     .contains({ permissions: ["cookies"], origins: [siteWork.pattern] })
     .then((allowed) => allowed && !!chrome.cookies)
     .catch(() => false);
-const sameCookie = (a, b) => a.name === b.name && a.domain === b.domain && a.path === b.path;
+const sameCookie = (a, b) =>
+  a.name === b.name &&
+  a.domain === b.domain &&
+  a.path === b.path &&
+  a.partitionKey?.topLevelSite === b.partitionKey?.topLevelSite &&
+  !!a.partitionKey?.hasCrossSiteAncestor === !!b.partitionKey?.hasCrossSiteAncestor;
+
+// Chrome 119 and later can also list partitioned cookies. Keep the ones for this site as the
+// page in the tab, not those another site gets when it embeds this one.
+async function listCookies(filter) {
+  const { protocol, hostname } = new URL(siteWork.origin);
+  const own = ({ partitionKey }) => {
+    if (!partitionKey) return true;
+    const top = siteOf(partitionKey.topLevelSite ?? "") && new URL(partitionKey.topLevelSite);
+    return (
+      !!top &&
+      top.protocol === protocol &&
+      (hostname === top.hostname || hostname.endsWith(`.${top.hostname}`))
+    );
+  };
+  try {
+    return (await chrome.cookies.getAll({ ...filter, partitionKey: {} })).filter(own);
+  } catch {
+    return chrome.cookies.getAll(filter);
+  }
+}
 
 // Cookies for this page, plus cookies of this exact host that only apply to another path,
 // such as a refresh cookie limited to /auth.
@@ -142,8 +307,8 @@ async function siteCookies() {
   const tab = await siteTab();
   if (!tab) return [];
   const [page, host] = await Promise.all([
-    chrome.cookies.getAll({ url: tab.url }),
-    chrome.cookies.getAll({ domain: hostname }),
+    listCookies({ url: tab.url }),
+    listCookies({ domain: hostname }),
   ]);
   const own = host.filter(
     (cookie) =>
@@ -168,13 +333,14 @@ function cookieDetails(cookie) {
     ...(storeId ? { storeId } : {}),
     ...(cookie.hostOnly ? {} : { domain: cookie.domain }),
     ...(cookie.expirationDate ? { expirationDate: cookie.expirationDate } : {}),
+    ...(cookie.partitionKey ? { partitionKey: cookie.partitionKey } : {}),
   };
 }
 async function writeCookie(entry, next) {
-  const { url, name } = cookieDetails(next ?? entry.cookie);
+  const { url, name, partitionKey } = cookieDetails(next ?? entry.cookie);
   await (next
     ? chrome.cookies.set(cookieDetails(next))
-    : chrome.cookies.remove({ url, name })
+    : chrome.cookies.remove({ url, name, ...(partitionKey ? { partitionKey } : {}) })
   ).catch(() => {});
   const now = await readCookie(entry);
   return (now?.value ?? null) === (next?.value ?? null);
@@ -188,13 +354,15 @@ const sameEntry = (a, b) =>
 
 async function findTokens() {
   const known = siteWork.entries;
-  const page = await inPage({
+  const search = {
     action: "find",
     patterns: [tokenName.source, tokenJwt.source, tokenText.source],
     limit: siteLimit.value,
     entries: siteLimit.entries,
-  });
+  };
+  const page = await inPage(search);
   if (page.error) return page.error;
+  const saved = await inPage({ ...search, ...siteLimit.scan }, pageDatabases);
   const found = page.found.map(({ value, ...entry }) => ({ ...entry, value }));
   siteWork.cookies = await cookieAccess();
   if (siteWork.cookies)
@@ -204,7 +372,9 @@ async function findTokens() {
         (tokenName.test(cookie.name) && tokenText.test(cookie.value))
       )
         found.push({ store: "cookie", key: cookie.name, path: [], cookie, value: cookie.value });
-  siteWork.limited = page.limited || found.length > siteLimit.entries;
+  // Last, because these can only be read. Entries that can be changed keep their place.
+  found.push(...(saved.found ?? []));
+  siteWork.limited = page.limited || !!saved.limited || found.length > siteLimit.entries;
   siteWork.entries = found.slice(0, siteLimit.entries).map((entry) => {
     const before = known.find(
       (old) => sameEntry(old, entry) && old.path.join("\n") === entry.path.join("\n"),
@@ -220,6 +390,11 @@ async function readEntry(entry) {
     if (cookie) entry.cookie = cookie;
     entry.missing = !cookie;
     entry.raw = entry.value = cookie?.value ?? null;
+  } else if (entry.store === "indexeddb") {
+    const { record, path } = entry;
+    const now = await inPage({ action: "read", record, path }, pageDatabases);
+    if (now.error) return now;
+    entry.value = now.value ?? null;
   } else {
     const now = await inPage({ action: "read", ...entry });
     if (now.error) return now;
@@ -231,6 +406,8 @@ async function readEntry(entry) {
 
 /** value null removes the entry, or only the field when the token sits inside JSON. */
 async function changeEntry(entry, value) {
+  // Never written here. A record can belong to a sign-in library that rewrites it.
+  if (entry.store === "indexeddb") return "failed";
   if (entry.raw === undefined) return "changed";
   const previous = siteWork.changes.find((change) => sameEntry(change, entry));
   if (!previous && siteWork.changes.length >= siteLimit.changes) return "full";
@@ -326,6 +503,7 @@ function describeSite(result) {
               httpOnly: cookie.httpOnly,
               secure: cookie.secure,
               expires: cookie.expirationDate ?? null,
+              partitioned: !!cookie.partitionKey,
             },
           }
         : {}),

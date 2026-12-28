@@ -171,9 +171,9 @@ it("keeps the latest Bearer token for each API of the enabled tab only", async (
 
   const state = await app.state();
   expect(state.apis.map(({ rule, path, count }) => [rule, path, count])).toEqual([
-    ["Web", "", 2],
-    ["Reports", "", 1],
-    ["Candidate", "orders", 1],
+    ["Web", "/api/web", 2],
+    ["Reports", "/api/v2/reports", 1],
+    ["Candidate", "/api/orders", 1],
   ]);
   expect(state.tokens.map(({ ordinal, group, uses }) => [ordinal, group, uses])).toEqual([
     [1, 1, 2],
@@ -231,7 +231,7 @@ it("never shows a path that could identify an account", async () => {
   await app.send(start);
   for (const path of ["/users%40example.test/x", "/a81f2c/x", "/4411/x", `/${"q".repeat(25)}/x`])
     await app.request(path, "Bearer TEST_A");
-  expect((await app.state()).apis.map((api) => api.path)).toEqual([""]);
+  expect((await app.state()).apis.map((api) => api.path)).toEqual(["/{id}/x"]);
 });
 
 it("survives a stopped worker, including the request that wakes it", async () => {

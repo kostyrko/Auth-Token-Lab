@@ -151,11 +151,7 @@ export function createTabTest(
         const owner = sessions.list().find((s) => s.services.includes(selected));
         if (!api || !owner || edit) {
           body.append(
-            el(
-              "p",
-              "Paste a token from your QA account. To read the token the app really sends, go back to Tokens and use Latest token per API.",
-              "small muted",
-            ),
+            el("p", "Paste a token from your QA account, or use the switch above.", "small muted"),
           );
           if (!api) return;
           if (api.confidence === "Candidate") {

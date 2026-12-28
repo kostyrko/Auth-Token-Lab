@@ -85,17 +85,17 @@
         <p>To work with a token from your team, use <a href="#tab">Test this tab</a>. To inspect the site’s storage, open <a href="#saved">Tokens saved by this site</a>.</p>
         <ol class="steps">
           <li><b>Open the right page.</b> Sign in to your approved QA site with a test account. Click the flask and choose <strong>Tokens</strong>.</li>
-          <li><b>Enable it.</b> Under <strong>Latest token per API</strong>, check the site name and choose <strong>Enable on this tab</strong>. The toolbar icon shows <strong>ON</strong>. The popup closes when you click the page, but reading continues.</li>
+          <li><b>Turn it on.</b> Check the site name at the top and turn on the <strong>Token reading</strong> switch below it. <strong>Enable on this tab</strong> in Tokens does the same. You can see and use the switch from every view. The toolbar icon shows <strong>ON</strong>. The popup closes when you click the page, but reading continues.</li>
           <li><b>Use the app.</b> Open a report, then reopen the extension. Each API shows its last request, its request count and the time left on its token. If nothing appears, reload the page once.</li>
           <li><b>Choose an API.</b> Check its name first. Then use <strong>Copy token</strong>, <strong>Copy with Bearer</strong> or <strong>JWT claims</strong>. The token stays masked while you copy it.</li>
           <li id="changes"><b>See what changed.</b> When the app gets a new token, choose <strong>What changed since the last token?</strong> to compare roles, permissions, audience and dates.</li>
-          <li><b>Finish.</b> Choose <strong>Stop reading</strong>. This clears tokens captured from requests. If you also used Storage, undo any changes you want to reverse before choosing <strong>Finish</strong> there.</li>
+          <li><b>Finish.</b> Turn off <strong>Token reading</strong> at the top. This clears tokens captured from requests. If you also used Storage, undo any changes you want to reverse before choosing <strong>Finish</strong> there.</li>
         </ol>
         <aside><b>What does “latest” mean here?</b> It’s the last token this tab sent to that API while reading was on. It doesn’t prove that the server accepted it. Another tab may use a different one.</aside>
         <details>
           <summary>What does the extension read and keep?</summary>
           <p id="reads">It reads the Authorization header of the app’s API requests, only in the tab you enabled and only on that site or on hosts you allowed. It keeps Bearer tokens and drops every other value. It never reads passwords, cookies or site storage here, and it never changes a request. <a href="#saved">Tokens saved by this site</a> is a separate step.</p>
-          <p>The extension keeps captured tokens in Chrome’s session memory and excludes them from <strong>History</strong> and reports. Choose <strong>Stop reading</strong> or <strong>Clear session</strong> to clear them. Closing the tab or exiting Chrome also clears them. With host access, reading can wait through a sign-in redirect. The extension checks for an hour of inactivity on the next capture event or interaction.</p>
+          <p>The extension keeps captured tokens in Chrome’s session memory and excludes them from <strong>History</strong> and reports. Turn off <strong>Token reading</strong> or choose <strong>Clear session</strong> to clear them. Closing the tab or exiting Chrome also clears them. With host access, reading can wait through a sign-in redirect. The extension checks for an hour of inactivity on the next capture event or interaction.</p>
           <p>Clipboard copies and changes you confirm in the site’s storage or cookies can persist. Clear clipboard history separately and use <strong>Undo</strong> before you finish a storage test.</p>
         </details>
         <details>
@@ -104,7 +104,7 @@
         </details>
         <details>
           <summary>An API is missing or shows “No Bearer token”. What now?</summary>
-          <p>Your site may call an API on another address. If you see <strong>Allow these API hosts</strong>, Chrome asks for your permission to read requests sent there. Choose <strong>Stop reading</strong> and finish any cookie work in Storage to release host access.</p>
+          <p>Your site may call an API on another address. If you see <strong>Allow these API hosts</strong>, Chrome asks for your permission to read requests sent there. Turn off <strong>Token reading</strong> and finish any cookie work in Storage to release host access.</p>
           <p>If the app signs in with cookies, <a href="#saved">look for its tokens in Storage</a>. Tokens sent over WebSockets or from the site’s own service worker stay invisible here. Ask a developer how the app signs in.</p>
         </details>
         <details>
@@ -128,7 +128,7 @@
           <summary>Copy new tokens automatically · One API at a time</summary>
           <p>This is off until you turn it on. Open an API that already has a token, choose <strong>Copy new tokens automatically</strong>, then <strong>Turn on automatic copy</strong>. Allow it in Chrome if asked. From then on, each new token the app sends to that API goes to your clipboard, even when the extension window is closed. The same token sent again isn’t copied.</p>
           <p>It replaces whatever you copied before, so paste your other text first. Other apps and clipboard history can read the token. While it is on, the toolbar icon shows <strong>COPY</strong> and the card names the API. It shows ✓ after a copy and ! when a copy failed.</p>
-          <p>Choose <strong>Turn off automatic copy</strong> to end it. It also ends with <strong>Turn off shortcut</strong> or <strong>Stop reading</strong>, and when you close the tab. <strong>Pause reading</strong> holds it until you resume.</p>
+          <p>Choose <strong>Turn off automatic copy</strong> to end it. It also ends with <strong>Turn off shortcut</strong>, when you turn off <strong>Token reading</strong> and when you close the tab. <strong>Pause reading</strong> holds it until you resume.</p>
         </details>
       </section>
       <section id="tab">
@@ -143,7 +143,7 @@
           <li><b>Update one API.</b> If you also saved a Web token, select Reports and choose <strong>Replace token</strong>. Enter the new value and choose <strong>Save token</strong>. Web keeps its token.</li>
           <li><b>End the test.</b> Choose <strong>Stop testing</strong> and confirm. This clears the assignments, recent test tokens and copy settings. Clipboard copies remain.</li>
         </ol>
-        <aside><b>Last supplied by you</b> shows the last token you saved for this API. Signing in again won’t update it. If you also enabled request reading, use <strong>Stop reading</strong> to clear captured tokens.</aside>
+        <aside><b>Last supplied by you</b> shows the last token you saved for this API. Signing in again won’t update it. If you also enabled request reading, turn off <strong>Token reading</strong> to clear captured tokens.</aside>
         <details>
           <summary>After saving · Copy each new token to the clipboard</summary>
           <p>Choose <strong>Copy token</strong> if your test tool adds the Bearer prefix, or <strong>Copy with Bearer</strong> if it expects the full value. Leave <strong>Don’t copy</strong> selected to keep the clipboard unchanged.</p>
@@ -160,11 +160,11 @@
       <section id="saved">
         <span class="kicker">Chrome extension only · Can change the QA site</span>
         <h2>Tokens saved by this site</h2>
-        <p>Use Storage to see what the app keeps in local storage, session storage or cookies. A saved value may be out of date. Compare it with <a href="#latest">Latest token per API</a> to see what the app actually sent.</p>
+        <p>Use Storage to see what the app keeps in local storage, session storage, cookies or IndexedDB. A saved value may be out of date. Compare it with <a href="#latest">Latest token per API</a> to see what the app actually sent.</p>
         <p>You can inspect entries without editing them. To try a token from your team without changing the site, use <a href="#tab">Test this tab</a>.</p>
         <ol class="steps">
           <li><b>Find the tokens.</b> Sign in with a test account. In a <strong>Separate window</strong> choose <strong>Storage</strong>. Under <strong>Tokens saved by this site</strong> choose <strong>Find tokens</strong>. This changes nothing. <strong>Sent to Reports API</strong> means the app is using that saved token.</li>
-          <li><b>Add cookies if you need them.</b> Choose <strong>Include cookies</strong>. Chrome asks for your permission. This includes cookies that page scripts can’t read.</li>
+          <li><b>Add cookies if you need them.</b> Choose <strong>Include cookies</strong>. Chrome asks for your permission. This includes cookies that page scripts can’t read and, in Chrome 119 or later, partitioned cookies.</li>
           <li><b>Pick a new value.</b> Open an entry and choose <strong>Replace or remove</strong>. Paste a token from another test account, reuse the latest token sent to an API, choose <strong>The same token with a broken signature</strong>, or remove it.</li>
           <li><b>Review it.</b> Choose <strong>Review change</strong>. Check the site, the entry and the difference. Nothing has changed yet. Confirm or cancel.</li>
           <li><b>Watch the app.</b> Choose <strong>Reload the QA page</strong> and repeat your action. A server should refuse a broken token. If it still sends protected data, ask your team to check it.</li>
@@ -173,7 +173,11 @@
         <aside><b>These changes are real.</b> Use a test account and a separate Chrome profile. Undo works until the app changes the same entry, you choose <strong>Finish</strong> or close the tab, or an hour passes without opening the extension. After that, sign out and in again.</aside>
         <details>
           <summary>My token isn’t listed</summary>
-          <p>The app may keep it only in the page’s memory or in IndexedDB. The extension can’t read those. For an entry with an unusual name, use <strong>Open or add an entry by name</strong>. You can also use it to add a token that isn’t there yet.</p>
+          <p>The app may keep it only in the page’s memory. The extension can’t read that. In large IndexedDB databases it checks the first 200 records of each store. For an entry with an unusual name, use <strong>Open or add an entry by name</strong>. You can also use it to add a token that isn’t there yet.</p>
+        </details>
+        <details>
+          <summary>IndexedDB · Why can’t I replace this token?</summary>
+          <p>Sign-in libraries such as Firebase keep their tokens in IndexedDB, a database inside the browser. The extension lists them so you can read, compare and copy them. It never changes them, because the library can overwrite the record at any time. To see how the app reacts without the token, sign out or clear the site’s data in Chrome.</p>
         </details>
       </section>
       <section id="storage">
@@ -203,15 +207,15 @@
           <summary>How do I read the API list?</summary>
           <dl class="reference">
             <dt>Candidate</dt>
-            <dd>A possible service. Requests to the same site with unfamiliar paths may share a label. Use <strong>Rename</strong> or <strong>Add service alias</strong> to give a service a familiar name.</dd>
+            <dd>A possible service, shown by its address, such as <code>example.com/orders</code>. The address stops at the first word that names the service, so <code>/orders/7</code> and <code>/orders/8/items</code> share one row. <code>{id}</code> stands for a number or private value. Anything after <code>?</code> is left out. A name in plain letters can still appear, so check the list before you share a screenshot. Use <strong>Rename</strong> or <strong>Add service alias</strong> to give a service a familiar name.</dd>
             <dt>Known prefix</dt>
-            <dd>The path matched a naming rule such as <code>/api/reports</code>. Confirm the name before you assign a sample.</dd>
+            <dd>The path matched a naming rule such as <code>/api/reports</code>. The address stays visible below the name. Confirm the name before you assign a sample.</dd>
             <dt>Assign test token</dt>
             <dd>Starts with one service selected. Use <strong>Add token</strong> to choose several. A manual assignment models a link in this window. It leaves the app’s requests alone.</dd>
             <dt>Refresh APIs</dt>
             <dd>Checks recent requests on the original page again. This leaves token expiry times unchanged.</dd>
             <dt>Pause and Resume</dt>
-            <dd>Pause freezes the list and blocks assignments while token clocks continue. Resume checks the page again. To pause request reading, use <strong>Pause reading</strong> under Latest token per API.</dd>
+            <dd>Pause freezes the list and blocks assignments while token clocks continue. Resume checks the page again. To pause request reading, use <strong>Pause reading</strong> under Latest token per API. To end it, use the switch at the top.</dd>
             <dt>Stop</dt>
             <dd>Ends detection and removes services, aliases and assigned tokens. Reopen the toolbar popup to start again.</dd>
           </dl>
@@ -463,7 +467,7 @@
           <dt>Renewal limits</dt>
           <dd><strong>Get a new token</strong> reloads the page and reports what the app sends next. Only the app can renew the token or ask you to sign in.</dd>
           <dt>Outside the reader’s scope</dt>
-          <dd>Tokens held only in IndexedDB or page memory, partitioned cookies, WebSocket messages and headers added by the site’s service worker.</dd>
+          <dd>Tokens held only in page memory, WebSocket messages and headers added by the site’s service worker.</dd>
           <dt>Needs your QA team</dt>
           <dd>Arrange test roles and session lifetimes with your team. Use <a href="#evidence">independent evidence</a> to confirm what the server allowed.</dd>
         </dl>

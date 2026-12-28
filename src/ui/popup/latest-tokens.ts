@@ -1,3 +1,4 @@
+import { apiAddress, apiKey, apiLabel } from "../../domain/api-address";
 import { curlCommand } from "../../domain/curl";
 import { ExpiryAlerts, remainingText } from "../../domain/token-alerts";
 import { describeToken, inspectTime, type TokenFacts } from "../../domain/token-summary";
@@ -54,18 +55,9 @@ export function agoText(time: number, now = Date.now()) {
 }
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-/** Candidates share one detected group per host, whatever the path. */
-export const captureKey = (api: Pick<CapturedApi, "origin" | "rule" | "version">) =>
-  `${api.origin}|${api.rule}|${api.version}`;
-
 function apiName(api: CapturedApi, state: ActiveCapture, ui: UI) {
-  const renamed = ui.services.find((s) => s.key === captureKey(api) && s.renamed);
-  if (renamed) return api.path ? `${renamed.name} · /${api.path}` : renamed.name;
-  if (api.rule === "Candidate") return api.path ? `/${api.path}` : `API ${api.ordinal}`;
-  const twin = state.apis.some(
-    (other) => other.id !== api.id && other.rule === api.rule && other.version === api.version,
-  );
-  return [api.rule, "API", api.version, twin ? `#${api.ordinal}` : ""].filter(Boolean).join(" ");
+  const renamed = ui.services.find((s) => s.key === apiKey(api) && s.renamed);
+  return renamed?.name ?? apiLabel(api, state.apis);
 }
 
 /** Rebuild part of the panel, then return a keyboard user to the control they were on. */
@@ -90,7 +82,7 @@ function consentDetails() {
     "Only this tab and this site, and only after you enable it.",
     "It reads the Authorization header of the app’s own API requests and keeps Bearer tokens only. Other sign-in values are discarded.",
     "Captured tokens stay in Chrome’s session memory, outside History and reports. Clipboard copies and changes you make in Storage can persist.",
-    "Stop reading, closing the tab or exiting Chrome clears captured tokens. Reading can wait through sign-in with host access. The next capture event or interaction checks for an hour of inactivity.",
+    "Turning the switch off, closing the tab or exiting Chrome clears captured tokens. Reading can wait through sign-in with host access. The next capture event or interaction checks for an hour of inactivity.",
     "It doesn’t read passwords, cookies or site storage, and it never changes a request.",
     "It can’t see tokens kept in cookies, sent over WebSockets, or added by the site’s own service worker.",
   ])
@@ -106,6 +98,10 @@ export function createLatestTokens(page: {
   refresh: () => void;
   /** The tester asked for a reload, so the window may link to the same tab again. */
   followReload: () => void;
+  /** The page is still being scanned, so there is no target yet. */
+  scanning: () => boolean;
+  /** The switch above the tabs shows this state in every view. */
+  changed: () => void;
   standalone: boolean;
 }) {
   const root = el("section", "", "card stack latest-tokens");
@@ -133,9 +129,9 @@ export function createLatestTokens(page: {
     // A choice made in another view wins, if that API was sent a token here.
     const wanted = ui?.api?.key;
     const current = active.apis.find((api) => api.id === active.selected);
-    if (wanted && (!current || captureKey(current) !== wanted)) {
-      const match = active.apis.filter((api) => api.token && captureKey(api) === wanted);
-      if (match.length === 1) return match[0];
+    if (wanted && (!current || apiKey(current) !== wanted)) {
+      const match = active.apis.find((api) => api.token && apiKey(api) === wanted);
+      if (match) return match;
     }
     const chosen = active.apis.find((api) => api.id === active.selected);
     if (chosen) return chosen;
@@ -170,11 +166,12 @@ export function createLatestTokens(page: {
     if (!ui.api) shareSelection();
     warn();
     if (visible) update();
+    page.changed();
   }
   function shareSelection() {
     if (!isActive(state) || !ui) return;
     const api = selectedApi(state);
-    if (api) ui.selectApi?.({ name: apiName(api, state, ui), key: captureKey(api) });
+    if (api) ui.selectApi?.({ name: apiName(api, state, ui), key: apiKey(api) });
   }
   // Views share one request at a time. An answer older than the last action is dropped.
   function poll() {
@@ -222,15 +219,26 @@ export function createLatestTokens(page: {
     work: () => Promise<CaptureState | undefined>,
     failure: string,
   ) {
-    if (!ui?.room(1)) return;
+    // A full history must never keep the tester from turning reading off.
+    if (!ui || (code !== "CAPTURE_OFF" && !ui.room(1))) return;
     generation++;
     const next = await work();
     if (!ui) return;
     if (!next) return ui.notify(failure);
     ui.audit(code, "Captured");
     await accept(next);
-    root.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+    // The switch keeps the keyboard position. A button in this card may be gone by now.
+    if (document.activeElement?.getAttribute("role") !== "switch")
+      root.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
     return true;
+  }
+  async function disable() {
+    const done = await act(
+      "CAPTURE_OFF",
+      stopCapture,
+      "Couldn’t turn it off. Close the QA tab to end reading.",
+    );
+    if (done) ui?.notify("Token reading is off. Captured tokens were cleared.");
   }
   async function enable() {
     const target = page.target();
@@ -485,7 +493,12 @@ export function createLatestTokens(page: {
       formatField(active, "Automatic copy and the shortcut use"),
       btn(
         "Turn off automatic copy",
-        () => void act("AUTO_COPY_OFF", autoCopyOff, "Couldn’t turn it off. Choose Stop reading."),
+        () =>
+          void act(
+            "AUTO_COPY_OFF",
+            autoCopyOff,
+            "Couldn’t turn it off. Turn off token reading at the top.",
+          ),
       ),
     );
     return box;
@@ -578,7 +591,7 @@ export function createLatestTokens(page: {
         state = { ...state, selected: api.id };
         generation++;
         void selectCaptured(api);
-        ui?.selectApi?.({ name: apiName(api, active, context), key: captureKey(api) });
+        ui?.selectApi?.({ name: apiName(api, active, context), key: apiKey(api) });
         update();
       },
       "token-selector",
@@ -587,7 +600,10 @@ export function createLatestTokens(page: {
     const status = el("span", "", "small");
     line.append(name, status);
     const activity = el("p", "", "small muted");
-    item.append(line, activity);
+    item.append(line);
+    const address = apiAddress(api, active.apis);
+    if (address !== name.textContent) item.append(el("p", address, "api-address"));
+    item.append(activity);
     const shared = token
       ? active.apis.filter((other) => {
           const theirs = tokenOf(other.token);
@@ -609,7 +625,6 @@ export function createLatestTokens(page: {
         `Last request ${agoText(now.last)}`,
         plural(now.count, "request"),
         now.changes > 1 ? `token changed ${plural(now.changes - 1, "time")}` : "",
-        now.host === active.host ? "" : now.host,
       ]
         .filter(Boolean)
         .join(" · ");
@@ -781,16 +796,15 @@ export function createLatestTokens(page: {
     const heading = el("h2", "Latest token per API");
     heading.tabIndex = -1;
     const paused = active.status === "paused";
-    header.append(
-      heading,
-      el("span", paused ? "Paused" : active.status === "away" ? "Waiting" : "On", "badge"),
-    );
+    header.append(heading);
+    // The switch above the tabs says on or off. A badge here would look like a second switch.
+    if (active.status !== "on") header.append(el("span", paused ? "Paused" : "Waiting", "badge"));
     root.append(header, el("p", `Reading ${active.host}`, "small muted latest-site"));
     if (target && target.tabId !== active.tabId)
       root.append(
         el(
           "p",
-          "This is a different tab from the one you have open. To read this page instead, choose Stop reading, then enable it here.",
+          "This is a different tab from the one you have open. To read this page instead, turn the switch at the top off and on again.",
           "small warning",
         ),
       );
@@ -828,7 +842,7 @@ export function createLatestTokens(page: {
       root.append(
         el(
           "p",
-          "Only the first 20 APIs are listed. Stop and enable again to start over.",
+          "Only the first 20 APIs are listed. Turn token reading off and on to start over.",
           "small warning",
         ),
       );
@@ -838,7 +852,7 @@ export function createLatestTokens(page: {
       box.append(
         el(
           "p",
-          `This page also calls ${hosts.join(", ")}. Chrome needs your permission before tokens sent there can be read. Stop reading and finish any cookie work to release host access.`,
+          `This page also calls ${hosts.join(", ")}. Chrome needs your permission before tokens sent there can be read. Turn off token reading and finish any cookie work to release host access.`,
           "small",
         ),
         btn("Allow these API hosts", () => {
@@ -865,13 +879,13 @@ export function createLatestTokens(page: {
           )
         : btn(
             "Pause reading",
-            () => void act("CAPTURE_PAUSED", pauseCapture, "Couldn’t pause. Choose Stop reading."),
+            () =>
+              void act(
+                "CAPTURE_PAUSED",
+                pauseCapture,
+                "Couldn’t pause. Turn off token reading at the top.",
+              ),
           ),
-      btn(
-        "Stop reading",
-        () =>
-          void act("CAPTURE_OFF", stopCapture, "Couldn’t stop. Close the QA tab to end reading."),
-      ),
     );
     root.append(recent.details, shortcutSettings(active), actions, consentDetails());
   }
@@ -967,17 +981,38 @@ export function createLatestTokens(page: {
       ui = undefined;
     },
     stop: () => void stopCapture(),
-    active: () => isActive(state),
+    /** What the switch above the tabs shows. */
+    power() {
+      if (isActive(state))
+        return {
+          on: true,
+          ready: true,
+          label: { on: "On", paused: "Paused", away: "Waiting" }[state.status],
+          // The header already names the open site. Name the other one if that is being read.
+          detail: `${page.target()?.site === state.host ? "" : `${state.host} · `}Turning this off clears captured tokens.`,
+        };
+      const target = page.target();
+      return {
+        on: false,
+        ready: !!state && !!target,
+        label: "Off",
+        detail:
+          state && target
+            ? "Turn on to read the tokens this tab sends."
+            : page.scanning()
+              ? "Checking this page…"
+              : "To turn this on, open your QA site and click the extension icon there.",
+      };
+    },
+    toggle: () => (isActive(state) ? disable() : enable()),
     /** Token metadata only. QA site checks use it to say "same token" or "new token". */
     async evidence(key: string | undefined, since: number) {
       if (!key || !isActive(state)) return;
       await accept(await captureState());
       if (!isActive(state) || state.status !== "on") return;
-      const apis = state.apis.filter((api) => captureKey(api) === key && api.last >= since);
-      const [api] = apis;
+      const api = state.apis.find((item) => apiKey(item) === key && item.last >= since);
       const token = api && tokenOf(api.token);
-      // Several APIs can share one detected group. Then no single token represents it.
-      if (apis.length !== 1 || !token || token.last < since) return;
+      if (!token || token.last < since) return;
       const known = facts.get(token.id);
       const exp = known?.dates.exp;
       // Judge the moment it was sent, not the moment the tester looks.
